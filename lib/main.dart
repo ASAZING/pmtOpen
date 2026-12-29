@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'screens/connect_screen.dart';
 import 'screens/explorer_screen.dart';
 import 'state/app_state.dart';
+import 'theme/app_tokens.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -20,23 +21,21 @@ class PmtOpenApp extends StatelessWidget {
 
   ThemeData _buildTheme(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
-    const appleBlue = Color(0xFF007AFF);
-    const appleBlueDark = Color(0xFF0A84FF);
-    final accent = isDark ? appleBlueDark : appleBlue;
+    final accent = isDark ? AppTokens.accentIndigoBright : AppTokens.accentIndigo;
+    final bg = isDark ? AppTokens.darkBg : AppTokens.lightBg;
+    final cardBg = isDark ? AppTokens.darkSurface : AppTokens.lightSurface;
+    final fillBg =
+        isDark ? AppTokens.darkSurfaceElevated : const Color(0xFFE9EDF5);
+    final hairline = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
 
     final scheme = ColorScheme.fromSeed(
-      seedColor: accent,
+      seedColor: AppTokens.accentIndigo,
       brightness: brightness,
       primary: accent,
-      surface: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+      surface: cardBg,
     );
-
-    final bg = isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7);
-    final cardBg = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-    final fillBg = isDark ? const Color(0xFF2C2C2E) : const Color(0xFFEFEFF4);
-    final hairline = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.08);
 
     return ThemeData(
       colorScheme: scheme,
