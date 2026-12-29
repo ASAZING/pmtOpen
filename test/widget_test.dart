@@ -4,6 +4,9 @@ import 'package:openpsg/l10n/app_strings.dart';
 import 'package:openpsg/main.dart';
 import 'package:openpsg/models/db_types.dart';
 import 'package:openpsg/services/db/db_client.dart';
+import 'package:openpsg/services/sql/query_result_exporter.dart';
+import 'package:openpsg/services/sql/sql_autocomplete.dart';
+import 'package:openpsg/services/sql/sql_formatter.dart';
 import 'package:openpsg/services/teleport/teleport_bridge.dart';
 import 'package:openpsg/state/app_state.dart';
 import 'package:provider/provider.dart';
@@ -113,6 +116,9 @@ class _FakeDbClient implements DbClient {
       const [TableInfo(schema: 'public', name: 'users')];
 
   @override
+  Future<List<ForeignKeyInfo>> listForeignKeys() async => const [];
+
+  @override
   Future<List<ColumnInfo>> describeTable(TableInfo table) async => const [
         ColumnInfo(
           name: 'id',
@@ -157,6 +163,16 @@ class _FakeDbClient implements DbClient {
       return 1;
     }
     return 0;
+  }
+
+  @override
+  Future<int> deleteRow(
+    TableInfo table,
+    Map<String, dynamic> primaryKeys,
+  ) async {
+    final before = rows.length;
+    rows.removeWhere((r) => r['id'] == primaryKeys['id']);
+    return before - rows.length;
   }
 
   @override
@@ -280,5 +296,289 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Sign in to Teleport'), findsOneWidget);
     expect(find.text('EN'), findsOneWidget);
+  });
+
+  test('AppState saves, persists, connects, and deletes SavedConnection',
+      () async {
+    final bridge = _FakeTeleportBridge();
+    final state = AppState(
+      teleportBridge: bridge,
+      dbClientFactory: (cfg) => _FakeDbClient(cfg),
+    );
+
+    const conn = SavedConnection(
+      id: 'conn-1',
+      name: 'Local Test DB',
+      type: SavedConnectionType.direct,
+      engine: DbEngine.postgres,
+      host: '127.0.0.1',
+      port: 5432,
+      database: 'app_db',
+      username: 'tester',
+    );
+
+    await state.saveConnection(conn);
+    expect(state.savedConnections.length, 1);
+
+    // Reload into a fresh AppState to verify SharedPreferences persistence.
+    final reloaded = AppState(
+      teleportBridge: bridge,
+      dbClientFactory: (cfg) => _FakeDbClient(cfg),
+    );
+    await reloaded.init();
+    expect(reloaded.savedConnections.length, 1);
+    expect(reloaded.savedConnections.first.name, 'Local Test DB');
+
+    await reloaded.connectSaved(reloaded.savedConnections.first);
+    expect(reloaded.isConnectedToDb, isTrue);
+    expect(reloaded.activeDbConfig?.database, 'app_db');
+
+    await reloaded.deleteSavedConnection('conn-1');
+    expect(reloaded.savedConnections, isEmpty);
+  });
+
+  test('AppState reconnect re-establishes connection and preserves table',
+      () async {
+    final bridge = _FakeTeleportBridge();
+    var connectCount = 0;
+
+    final state = AppState(
+      teleportBridge: bridge,
+      dbClientFactory: (cfg) {
+        connectCount++;
+        return _FakeDbClient(cfg);
+      },
+    );
+
+    await state.connectDirect(
+      const DbConnectionConfig(
+        engine: DbEngine.postgres,
+        host: '127.0.0.1',
+        port: 5432,
+        database: 'app_db',
+        username: 'tester',
+      ),
+    );
+    expect(connectCount, 1);
+    expect(state.canReconnect, isTrue);
+    expect(state.selectedTable?.name, 'users');
+
+    await state.reconnect();
+    expect(connectCount, 2);
+    expect(state.isConnectedToDb, isTrue);
+    expect(state.selectedTable?.name, 'users');
+  });
+
+  test('SqlAutocomplete suggests tables, columns, functions, and aliases', () {
+    const tables = [
+      TableInfo(schema: 'public', name: 'users'),
+      TableInfo(schema: 'public', name: 'orders'),
+    ];
+    const columnsByTable = {
+      'public.users': [
+        ColumnInfo(
+          name: 'id',
+          dataType: 'integer',
+          isNullable: false,
+          isPrimaryKey: true,
+        ),
+        ColumnInfo(
+          name: 'email',
+          dataType: 'text',
+          isNullable: false,
+          isPrimaryKey: false,
+        ),
+      ],
+    };
+
+    // After FROM, tables should be suggested first.
+    final fromSuggestions = SqlAutocomplete.suggest(
+      sql: 'SELECT * FROM ',
+      cursorOffset: 14,
+      tables: tables,
+      columnsByTable: columnsByTable,
+    );
+    expect(
+      fromSuggestions.any(
+        (s) => s.kind == SqlSuggestionKind.table && s.label == 'public.users',
+      ),
+      isTrue,
+    );
+
+    // Alias dot completion: `u.em` -> `u.email`.
+    final dotSql = 'SELECT u.em FROM public.users u';
+    final dotSuggestions = SqlAutocomplete.suggest(
+      sql: dotSql,
+      cursorOffset: 11,
+      tables: tables,
+      columnsByTable: columnsByTable,
+    );
+    expect(dotSuggestions.length, 1);
+    expect(dotSuggestions.first.label, 'email');
+
+    final applied = SqlAutocomplete.applySuggestion(
+      dotSql,
+      11,
+      dotSuggestions.first,
+    );
+    expect(applied.text, 'SELECT u.email FROM public.users u');
+
+    // Function completion: `cou` -> `COUNT(*)`, `COUNT()`.
+    final fnSuggestions = SqlAutocomplete.suggest(
+      sql: 'SELECT cou',
+      cursorOffset: 10,
+      tables: tables,
+      columnsByTable: columnsByTable,
+    );
+    expect(
+      fnSuggestions.any(
+        (s) => s.kind == SqlSuggestionKind.function && s.label == 'COUNT(*)',
+      ),
+      isTrue,
+    );
+  });
+
+  testWidgets('ExplorerScreen shows Reconnect button and SQL suggestions',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await state.connectDemo();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Reconnect button is present in ExplorerScreen AppBar.
+    expect(find.byIcon(Icons.sync), findsOneWidget);
+
+    // Switch to SQL tab and verify multiline editor and embedded IDE popup.
+    await tester.tap(find.text('SQL'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Editor SQL'), findsOneWidget);
+
+    // Focus the SQL editor and type a prefix to trigger the embedded popup.
+    final sqlField = find.byType(TextField);
+    await tester.tap(sqlField);
+    await tester.enterText(sqlField, 'SELECT * FROM ');
+    await tester.pumpAndSettle();
+
+    // Embedded IDE popup shows table suggestions inside the editor.
+    expect(find.text('public.users'), findsOneWidget);
+  });
+
+  testWidgets('ConnectScreen opens SavedConnectionsSheet from AppBar button',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await state.saveConnection(
+      const SavedConnection(
+        id: 'c1',
+        name: 'Mi Postgres',
+        type: SavedConnectionType.direct,
+        engine: DbEngine.postgres,
+        host: '127.0.0.1',
+        port: 5432,
+        database: 'mydb',
+        username: 'user',
+      ),
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Guardadas (1)'), findsOneWidget);
+    await tester.tap(find.text('Guardadas (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mi Postgres'), findsOneWidget);
+  });
+
+  test('AppState deleteRow and SQL history/favorites persistence work',
+      () async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.connectDemo();
+    expect(state.tableData?.rows.length, 5);
+
+    final affected = await state.deleteRow({'id': 1});
+    expect(affected, 1);
+    expect(state.tableData?.rows.length, 4);
+
+    await state.executeSql('SELECT * FROM users LIMIT 10;');
+    await state.toggleSqlFavorite('SELECT * FROM users LIMIT 10;');
+    expect(state.sqlHistory.length, 1);
+    expect(state.sqlHistory.first.isFavorite, isTrue);
+
+    final reloaded = AppState(teleportBridge: _FakeTeleportBridge());
+    await reloaded.init();
+    expect(reloaded.sqlHistory.length, 1);
+    expect(reloaded.sqlHistory.first.isFavorite, isTrue);
+  });
+
+  test('SqlFormatter, SqlSafetyChecker, and QueryResultExporter work', () {
+    final formatted = SqlFormatter.format(
+      "select id, name from users where name = 'Alice' and active = true order by id limit 10;",
+    );
+    expect(formatted, contains('SELECT'));
+    expect(formatted, contains('\nFROM users'));
+    expect(formatted, contains('\nWHERE name = \'Alice\''));
+    expect(formatted, contains('\n  AND active = true'));
+
+    expect(SqlSafetyChecker.requiresConfirmation('SELECT * FROM users;'), isFalse);
+    expect(SqlSafetyChecker.requiresConfirmation('UPDATE users SET a = 1 WHERE id = 2;'), isFalse);
+    expect(SqlSafetyChecker.requiresConfirmation('UPDATE users SET a = 1;'), isTrue);
+    expect(SqlSafetyChecker.requiresConfirmation('DELETE FROM users WHERE id = 2;'), isTrue);
+    expect(SqlSafetyChecker.requiresConfirmation('DROP TABLE users;'), isTrue);
+
+    const res = QueryResult(
+      columns: ['id', 'note'],
+      rows: [
+        {'id': 1, 'note': 'hello, "world"'},
+      ],
+    );
+    final csv = QueryResultExporter.toCsv(res);
+    expect(csv, contains('id,note'));
+    expect(csv, contains('1,"hello, ""world"""'));
+
+    final json = QueryResultExporter.toJson(res);
+    expect(json, contains('"note": "hello, \\"world\\""'));
+  });
+
+  testWidgets('FullSchemaSheet renders tables, relations, and diagram tabs',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await state.connectDemo();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.account_tree_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Esquema y Relaciones'), findsOneWidget);
+    expect(find.text('3 tablas · 1 relaciones'), findsOneWidget);
+
+    await tester.tap(find.text('Relaciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('orders.user_id  →  users.id'), findsOneWidget);
+
+    await tester.tap(find.text('Diagrama'));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
   });
 }
