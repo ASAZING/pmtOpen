@@ -4,8 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
+import '../services/sql/query_result_exporter.dart';
+import '../services/sql/sql_formatter.dart';
 import '../state/app_state.dart';
+import '../widgets/cell_viewer_sheet.dart';
+import '../widgets/full_schema_sheet.dart';
 import '../widgets/row_editor_sheet.dart';
+import '../widgets/schema_sheet.dart';
+import '../widgets/sql_editor_box.dart';
+import '../widgets/sql_history_sheet.dart';
 
 /// Responsive database explorer supporting searchable table selection,
 /// column visibility, server-side ordering, card/table views, INSERT, UPDATE, and SQL.
@@ -34,6 +41,24 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     _searchCtrl.dispose();
     _sqlCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _reconnect(AppState state) async {
+    try {
+      await state.reconnect();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(state.strings.reconnectedMsg)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.toString()),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+    }
   }
 
   bool _useCardView(BuildContext context) {
@@ -389,13 +414,66 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             );
           }
         },
+        onDelete: () async {
+          final affected = await state.deleteRow(primaryKeys);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.strings.deleteCompleted(affected))),
+            );
+          }
+        },
       ),
     );
+  }
+
+  Future<void> _exportResult(
+    AppState state,
+    QueryResult result,
+    String format,
+    String title,
+  ) async {
+    final content = format == 'csv'
+        ? QueryResultExporter.toCsv(result)
+        : QueryResultExporter.toJson(result);
+    final mimeType = format == 'csv' ? 'text/csv' : 'application/json';
+    final sharedNatively = await QueryResultExporter.shareFile(
+      content: content,
+      fileName: '$title.$format',
+      mimeType: mimeType,
+    );
+    if (!sharedNatively && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(state.strings.copiedToClipboardMsg)),
+      );
+    }
   }
 
   Future<void> _runSql(AppState state) async {
     final sql = _sqlCtrl.text.trim();
     if (sql.isEmpty) return;
+
+    if (SqlSafetyChecker.requiresConfirmation(sql)) {
+      final s = state.strings;
+      final confirmed = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: Text(s.dangerousSqlTitle),
+          content: Text(s.dangerousSqlBody),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(s.cancel),
+            ),
+            CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(s.runAnywayBtn),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
 
     setState(() {
       _runningSql = true;
@@ -468,6 +546,19 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                 setState(() => _cardViewOverride = !isCardView);
               },
             ),
+          if (state.canReconnect)
+            IconButton(
+              tooltip: s.reconnectTooltip,
+              icon: const Icon(Icons.sync),
+              onPressed: state.isLoading ? null : () => _reconnect(state),
+            ),
+          IconButton(
+            tooltip: s.fullSchemaTooltip,
+            icon: const Icon(Icons.account_tree_outlined),
+            onPressed: state.isLoading
+                ? null
+                : () => FullSchemaSheet.show(context),
+          ),
           IconButton(
             tooltip: s.disconnectTooltip,
             icon: const Icon(Icons.power_settings_new),
@@ -582,6 +673,49 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
       ),
       const SizedBox(width: 4),
       IconButton.filledTonal(
+        tooltip: s.schemaTooltip,
+        icon: const Icon(Icons.schema_outlined),
+        onPressed: state.isLoading || state.selectedTable == null
+            ? null
+            : () => SchemaSheet.show(
+                  context,
+                  table: state.selectedTable!,
+                  columns: state.selectedColumns,
+                ),
+      ),
+      const SizedBox(width: 4),
+      PopupMenuButton<String>(
+        tooltip: s.exportTooltip,
+        enabled: !state.isLoading && data != null && data.rows.isNotEmpty,
+        icon: const Icon(Icons.ios_share),
+        style: IconButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+          foregroundColor: Theme.of(context).colorScheme.onSecondaryContainer,
+          disabledBackgroundColor:
+              Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12),
+        ),
+        onSelected: (fmt) {
+          if (data == null) return;
+          final filtered = QueryResult(
+            columns: visibleCols,
+            rows: filteredRows,
+            affectedRows: data.affectedRows,
+            executionMs: data.executionMs,
+          );
+          _exportResult(
+            state,
+            filtered,
+            fmt,
+            state.selectedTable?.name ?? 'export',
+          );
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(value: 'csv', child: Text(s.exportCsvLabel)),
+          PopupMenuItem(value: 'json', child: Text(s.exportJsonLabel)),
+        ],
+      ),
+      const SizedBox(width: 4),
+      IconButton.filledTonal(
         tooltip: s.reloadTableTooltip,
         icon: const Icon(Icons.refresh),
         onPressed: state.isLoading || state.selectedTable == null
@@ -612,12 +746,13 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-            child: Row(
-              children: [
-                Expanded(child: filterField),
-                const SizedBox(width: 6),
-                ...actionButtons,
-              ],
+            child: filterField,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: actionButtons),
             ),
           ),
         ],
@@ -773,27 +908,35 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                           if (entry.key > 0) const Divider(),
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SizedBox(
-                                  width: 112,
-                                  child: Text(
-                                    col,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                    overflow: TextOverflow.ellipsis,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onLongPress: () => CellViewerSheet.show(
+                                context,
+                                columnName: col,
+                                value: row[col],
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SizedBox(
+                                    width: 112,
+                                    child: Text(
+                                      col,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: _buildValueWidget(context, row[col]),
-                                ),
-                              ],
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _buildValueWidget(context, row[col]),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -896,6 +1039,11 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                               constraints: const BoxConstraints(maxWidth: 240),
                               child: _buildValueWidget(context, row[col]),
                             ),
+                            onLongPress: () => CellViewerSheet.show(
+                              context,
+                              columnName: col,
+                              value: row[col],
+                            ),
                           ),
                         )
                         .toList(),
@@ -917,34 +1065,88 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
+          Row(
             children: [
-              ActionChip(
-                label: const Text('SELECT * LIMIT 20'),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    ActionChip(
+                      label: const Text('SELECT * LIMIT 20'),
+                      onPressed: () {
+                        _sqlCtrl.text = 'SELECT * FROM $tableName LIMIT 20;';
+                        _sqlCtrl.selection = TextSelection.collapsed(
+                          offset: _sqlCtrl.text.length,
+                        );
+                      },
+                    ),
+                    ActionChip(
+                      label: const Text('COUNT(*)'),
+                      onPressed: () {
+                        _sqlCtrl.text = 'SELECT COUNT(*) FROM $tableName;';
+                        _sqlCtrl.selection = TextSelection.collapsed(
+                          offset: _sqlCtrl.text.length,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: s.formatSqlTooltip,
+                icon: const Icon(Icons.auto_fix_high, size: 20),
                 onPressed: () {
-                  _sqlCtrl.text = 'SELECT * FROM $tableName LIMIT 20;';
+                  final formatted = SqlFormatter.format(_sqlCtrl.text);
+                  _sqlCtrl.text = formatted;
+                  _sqlCtrl.selection = TextSelection.collapsed(
+                    offset: formatted.length,
+                  );
                 },
               ),
-              ActionChip(
-                label: const Text('COUNT(*)'),
-                onPressed: () {
-                  _sqlCtrl.text = 'SELECT COUNT(*) FROM $tableName;';
-                },
+              IconButton(
+                tooltip: s.sqlHistoryTooltip,
+                icon: const Icon(Icons.history, size: 20),
+                onPressed: () => SqlHistorySheet.show(
+                  context,
+                  onSelectSql: (sql) {
+                    _sqlCtrl.text = sql;
+                    _sqlCtrl.selection = TextSelection.collapsed(
+                      offset: sql.length,
+                    );
+                  },
+                ),
               ),
+              if (_sqlResult != null && _sqlResult!.rows.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: s.exportTooltip,
+                  icon: const Icon(Icons.ios_share, size: 20),
+                  onSelected: (fmt) => _exportResult(
+                    state,
+                    _sqlResult!,
+                    fmt,
+                    'query_result',
+                  ),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'csv', child: Text(s.exportCsvLabel)),
+                    PopupMenuItem(value: 'json', child: Text(s.exportJsonLabel)),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 8),
-          TextField(
+          SqlEditorBox(
             controller: _sqlCtrl,
+            labelText: s.sqlInputLabel,
+            hintText: s.sqlHintComplex,
+            clearTooltip: s.clearSqlTooltip,
+            tables: state.tables,
+            columnsByTable: state.tableColumnsCache,
+            selectedTable: state.selectedTable,
             minLines: minLines,
             maxLines: maxLines,
-            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-            decoration: InputDecoration(
-              labelText: s.sqlInputLabel,
-              hintText: 'SELECT * FROM users LIMIT 20;',
-            ),
+            onPrefetchTable: state.ensureTableColumnsLoaded,
+            onCleared: () => setState(() => _sqlError = null),
           ),
           const SizedBox(height: 8),
           FilledButton.icon(
@@ -960,9 +1162,32 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           ),
           if (_sqlError != null) ...[
             const SizedBox(height: 8),
-            Text(
-              _sqlError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.errorContainer,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _sqlError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  if (state.canReconnect)
+                    TextButton.icon(
+                      onPressed:
+                          state.isLoading ? null : () => _reconnect(state),
+                      icon: const Icon(Icons.sync, size: 16),
+                      label: Text(s.reconnectTooltip),
+                    ),
+                ],
+              ),
             ),
           ],
         ],
@@ -991,7 +1216,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                   child: SingleChildScrollView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
-                    child: buildEditor(minLines: 2, maxLines: 5),
+                    child: buildEditor(minLines: 5, maxLines: 10),
                   ),
                 ),
                 const VerticalDivider(width: 24),
@@ -1009,7 +1234,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(12),
             children: [
-              buildEditor(minLines: 2, maxLines: 4),
+              buildEditor(minLines: 3, maxLines: 6),
               const SizedBox(height: 12),
               SizedBox(height: 220, child: buildResults()),
             ],
@@ -1021,7 +1246,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              buildEditor(minLines: 3, maxLines: 6),
+              buildEditor(minLines: 7, maxLines: 12),
               const SizedBox(height: 8),
               Expanded(child: buildResults()),
             ],

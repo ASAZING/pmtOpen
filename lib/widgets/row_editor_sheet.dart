@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,6 +11,7 @@ class RowEditorSheet extends StatefulWidget {
   final List<ColumnInfo> columns;
   final Map<String, dynamic>? existingRow;
   final Future<void> Function(Map<String, dynamic> values) onSave;
+  final Future<void> Function()? onDelete;
 
   const RowEditorSheet({
     super.key,
@@ -17,6 +19,7 @@ class RowEditorSheet extends StatefulWidget {
     required this.columns,
     this.existingRow,
     required this.onSave,
+    this.onDelete,
   });
 
   bool get isUpdate => existingRow != null;
@@ -111,6 +114,43 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
       }
 
       await widget.onSave(payload);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _confirmAndDelete() async {
+    final onDelete = widget.onDelete;
+    if (onDelete == null) return;
+    final s = context.read<AppState>().strings;
+    final ok = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: Text(s.deleteRowConfirmTitle),
+        content: Text(s.deleteRowConfirmBody),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(s.cancel),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.deleteBtn),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await onDelete();
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       setState(() => _error = e.toString());
@@ -231,19 +271,35 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _saving ? null : _submit,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save),
-              label: Text(widget.isUpdate ? s.saveUpdateBtn : s.executeInsertBtn),
-            ),
+          Row(
+            children: [
+              if (widget.isUpdate && widget.onDelete != null) ...[
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _confirmAndDelete,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  icon: const Icon(Icons.delete_outline),
+                  label: Text(s.deleteBtn),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: _saving ? null : _submit,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.save),
+                  label: Text(
+                    widget.isUpdate ? s.saveUpdateBtn : s.executeInsertBtn,
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
