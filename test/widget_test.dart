@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpsg/l10n/app_strings.dart';
 import 'package:openpsg/main.dart';
@@ -469,6 +470,24 @@ void main() {
 
     // Embedded IDE popup shows table suggestions inside the editor.
     expect(find.text('public.users'), findsOneWidget);
+
+    // Clicking a suggestion applies it into the SQL editor.
+    await tester.tap(find.text('public.users'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(sqlField).controller?.text,
+      'SELECT * FROM public.users ',
+    );
+
+    // Typing another prefix and pressing Enter accepts the highlighted suggestion.
+    await tester.enterText(sqlField, 'SELECT * FROM ord');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(sqlField).controller?.text,
+      'SELECT * FROM public.orders ',
+    );
   });
 
   testWidgets('ConnectScreen opens SavedConnectionsSheet from AppBar button',

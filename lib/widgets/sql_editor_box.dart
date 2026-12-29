@@ -39,9 +39,12 @@ class SqlEditorBox extends StatefulWidget {
 }
 
 class _SqlEditorBoxState extends State<SqlEditorBox> {
-  final _focusNode = FocusNode();
+  late final FocusNode _focusNode = FocusNode(onKeyEvent: _handleKeyEvent);
+  final _popupScrollCtrl = ScrollController();
   bool _dismissedForCurrentToken = false;
   String _lastText = '';
+  int _selectedIndex = 0;
+  List<SqlSuggestion> _currentSuggestions = const [];
 
   static const _editorStyle = TextStyle(
     fontFamily: 'monospace',
@@ -63,6 +66,7 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
     widget.controller.removeListener(_onTextOrSelectionChanged);
     _focusNode.removeListener(_onFocusChanged);
     _focusNode.dispose();
+    _popupScrollCtrl.dispose();
     super.dispose();
   }
 
@@ -80,6 +84,7 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
     if (currentText != _lastText) {
       _lastText = currentText;
       _dismissedForCurrentToken = false;
+      _selectedIndex = 0;
       final lower = currentText.toLowerCase();
       for (final t in widget.tables) {
         if (lower.contains(t.name.toLowerCase()) &&
@@ -116,6 +121,55 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
     ].any((kw) => trimmed.endsWith(kw));
   }
 
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    if (_currentSuggestions.isEmpty) {
+      return KeyEventResult.ignored;
+    }
+
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      setState(() {
+        _selectedIndex = (_selectedIndex + 1) % _currentSuggestions.length;
+      });
+      _scrollToSelected();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      setState(() {
+        _selectedIndex =
+            (_selectedIndex - 1 + _currentSuggestions.length) %
+                _currentSuggestions.length;
+      });
+      _scrollToSelected();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter ||
+        key == LogicalKeyboardKey.tab) {
+      final idx = _selectedIndex.clamp(0, _currentSuggestions.length - 1);
+      _applySuggestion(_currentSuggestions[idx]);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      setState(() => _dismissedForCurrentToken = true);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _scrollToSelected() {
+    if (!_popupScrollCtrl.hasClients) return;
+    const approxItemHeight = 32.0;
+    final targetOffset = (_selectedIndex * approxItemHeight).clamp(
+      0.0,
+      _popupScrollCtrl.position.maxScrollExtent,
+    );
+    _popupScrollCtrl.jumpTo(targetOffset);
+  }
+
   void _applySuggestion(SqlSuggestion suggestion) {
     final cursor = widget.controller.selection.baseOffset >= 0
         ? widget.controller.selection.baseOffset
@@ -126,6 +180,7 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
       suggestion,
     );
     _dismissedForCurrentToken = true;
+    _selectedIndex = 0;
     widget.controller.value = TextEditingValue(
       text: applied.text,
       selection: TextSelection.collapsed(offset: applied.selectionOffset),
@@ -168,6 +223,10 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
             maxResults: 12,
           )
         : const <SqlSuggestion>[];
+    _currentSuggestions = suggestions;
+    final safeSelectedIndex = suggestions.isEmpty
+        ? 0
+        : _selectedIndex.clamp(0, suggestions.length - 1);
 
     final borderColor = _focusNode.hasFocus
         ? theme.colorScheme.primary
@@ -212,17 +271,18 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
                 ? caret.dy + lineHeight + 2
                 : (caret.dy - popupMaxHeight - 2).clamp(4.0, minBoxHeight);
 
-            return Container(
-              constraints: BoxConstraints(minHeight: minBoxHeight),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: borderColor,
-                  width: _focusNode.hasFocus ? 1.5 : 1,
+            return TextFieldTapRegion(
+              child: Container(
+                constraints: BoxConstraints(minHeight: minBoxHeight),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: borderColor,
+                    width: _focusNode.hasFocus ? 1.5 : 1,
+                  ),
                 ),
-              ),
-              child: Stack(
+                child: Stack(
                 children: [
                   TextField(
                     controller: widget.controller,
@@ -273,6 +333,7 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
                             maxHeight: popupMaxHeight,
                           ),
                           child: ListView.separated(
+                            controller: _popupScrollCtrl,
                             padding: const EdgeInsets.symmetric(vertical: 4),
                             shrinkWrap: true,
                             itemCount: suggestions.length,
@@ -301,12 +362,23 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
                                 SqlSuggestionKind.keyword =>
                                   theme.colorScheme.onSurfaceVariant,
                               };
+                              final isSelected = idx == safeSelectedIndex;
                               return InkWell(
+                                onHover: (hovering) {
+                                  if (hovering && _selectedIndex != idx) {
+                                    setState(() => _selectedIndex = idx);
+                                  }
+                                },
                                 onTap: () {
                                   HapticFeedback.selectionClick();
                                   _applySuggestion(item);
+                                  _focusNode.requestFocus();
                                 },
-                                child: Padding(
+                                child: Container(
+                                  color: isSelected
+                                      ? theme.colorScheme.primaryContainer
+                                          .withValues(alpha: 0.45)
+                                      : null,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
                                     vertical: 7,
@@ -349,6 +421,7 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
                       ),
                     ),
                 ],
+              ),
               ),
             );
           },
