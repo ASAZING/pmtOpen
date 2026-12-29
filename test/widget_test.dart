@@ -265,7 +265,7 @@ void main() {
     final state = AppState(teleportBridge: _FakeTeleportBridge());
     await state.connectDemo();
     expect(state.isConnectedToDb, isTrue);
-    expect(state.tables.length, 3);
+    expect(state.tables.length, 4);
     expect(state.tableData?.rows.length, 5);
 
     await state.insertRow({
@@ -590,7 +590,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Esquema y Relaciones'), findsOneWidget);
-    expect(find.text('3 tablas · 1 relaciones'), findsOneWidget);
+    expect(find.text('4 tablas · 1 relaciones'), findsOneWidget);
 
     await tester.tap(find.text('Relaciones'));
     await tester.pumpAndSettle();
@@ -599,5 +599,50 @@ void main() {
     await tester.tap(find.text('Diagrama'));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
+  });
+
+  testWidgets(
+      'ExplorerScreen renders audits without overflow at 360x800, 844x390, and 1280x800',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await state.connectDemo();
+    await state.selectTable(const TableInfo(schema: 'public', name: 'audits'));
+
+    for (final size in const [
+      Size(360, 800),
+      Size(844, 390),
+      Size(1280, 800),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: state,
+          child: const PmtOpenApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Conectado'), findsOneWidget);
+      expect(find.text('CREATE'), findsWidgets);
+      expect(find.text('User'), findsWidgets);
+
+      // Tap a row to open RecordInspectorPanel (bottom sheet on 360x800,
+      // side panel on 844x390 and 1280x800).
+      await tester.tap(find.text('CREATE').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Detalles del Registro'), findsOneWidget);
+      expect(find.text('Copiar JSON'), findsOneWidget);
+
+      // Close the inspector cleanly.
+      await tester.tap(find.byIcon(Icons.close).first);
+      await tester.pumpAndSettle();
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 }

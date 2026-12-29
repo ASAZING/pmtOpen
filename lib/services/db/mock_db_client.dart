@@ -38,6 +38,15 @@ class MockDbClient implements DbClient {
       ColumnInfo(name: 'stock', dataType: 'integer', isNullable: false, isPrimaryKey: false),
       ColumnInfo(name: 'price', dataType: 'numeric', isNullable: false, isPrimaryKey: false),
     ],
+    'public.audits': const [
+      ColumnInfo(name: 'id', dataType: 'uuid', isNullable: false, isPrimaryKey: true),
+      ColumnInfo(name: 'action', dataType: 'varchar', isNullable: false, isPrimaryKey: false),
+      ColumnInfo(name: 'entity', dataType: 'varchar', isNullable: false, isPrimaryKey: false),
+      ColumnInfo(name: 'entity_id', dataType: 'varchar', isNullable: false, isPrimaryKey: false),
+      ColumnInfo(name: 'actor', dataType: 'varchar', isNullable: false, isPrimaryKey: false),
+      ColumnInfo(name: 'metadata', dataType: 'jsonb', isNullable: true, isPrimaryKey: false),
+      ColumnInfo(name: 'created_at', dataType: 'timestamp', isNullable: false, isPrimaryKey: false),
+    ],
   };
 
   final Map<String, List<Map<String, dynamic>>> _data = {
@@ -58,6 +67,53 @@ class MockDbClient implements DbClient {
       {'sku': 'PRD-002', 'title': 'ONT GPON Dual Band', 'stock': 52, 'price': 45.00},
       {'sku': 'PRD-003', 'title': 'Switch PoE 8 Puertos', 'stock': 9, 'price': 115.50},
     ],
+    'public.audits': [
+      {
+        'id': '9f1c2b8a-4e21-4c9a-9b10-0a84ff110001',
+        'action': 'CREATE',
+        'entity': 'User',
+        'entity_id': 'usr_8412',
+        'actor': 'ana.gomez@example.com',
+        'metadata': '{"ip":"10.24.8.14","role":"admin","source":"sso"}',
+        'created_at': '2026-12-29 14:22:11',
+      },
+      {
+        'id': '7d4e1a03-9b12-4f08-8c22-1c2c2e220002',
+        'action': 'UPDATE',
+        'entity': 'Office',
+        'entity_id': 'off_019',
+        'actor': 'carlos.ruiz@example.com',
+        'metadata': '{"ip":"10.24.8.32","changed":["timezone","quota"],"prev_quota":50,"new_quota":120}',
+        'created_at': '2026-12-29 14:35:40',
+      },
+      {
+        'id': '3b8a9c55-2d40-4a11-b719-ef4444330003',
+        'action': 'DELETE',
+        'entity': 'Shipment',
+        'entity_id': 'shp_5091',
+        'actor': 'luis.perez@example.com',
+        'metadata': '{"ip":"10.24.9.105","reason":"duplicate_manifest","carrier":"DHL"}',
+        'created_at': '2026-12-29 15:01:08',
+      },
+      {
+        'id': '5c2d7e90-6f33-4b88-a104-22c55e440004',
+        'action': 'CREATE',
+        'entity': 'Shipment',
+        'entity_id': 'shp_5092',
+        'actor': 'sofia.diaz@example.com',
+        'metadata': '{"ip":"10.24.9.88","warehouse":"BOG-01","packages":4}',
+        'created_at': '2026-12-29 15:18:52',
+      },
+      {
+        'id': '1a6f8d12-0c77-4e55-9d31-f59e0b550005',
+        'action': 'UPDATE',
+        'entity': 'User',
+        'entity_id': 'usr_8415',
+        'actor': 'ana.gomez@example.com',
+        'metadata': '{"ip":"10.24.8.14","mfa_enabled":true}',
+        'created_at': '2026-12-29 15:44:19',
+      },
+    ],
   };
 
   @override
@@ -71,6 +127,7 @@ class MockDbClient implements DbClient {
         TableInfo(schema: 'public', name: 'users'),
         TableInfo(schema: 'public', name: 'orders'),
         TableInfo(schema: 'public', name: 'products'),
+        TableInfo(schema: 'public', name: 'audits'),
       ];
 
   @override

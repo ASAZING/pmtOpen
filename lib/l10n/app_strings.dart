@@ -311,4 +311,30 @@ class AppStrings {
       isEs ? 'Guardar UPDATE' : 'Save UPDATE';
   String get executeInsertBtn =>
       isEs ? 'Ejecutar INSERT' : 'Run INSERT';
+
+  // Responsive Explorer UI & Inspector
+  String get connectedStatus => isEs ? 'Conectado' : 'Connected';
+  String get insertRowBtn => isEs ? 'Insertar fila' : 'Insert row';
+  String filtersBtn(int count) => isEs
+      ? (count > 0 ? 'Filtros ($count)' : 'Filtros')
+      : (count > 0 ? 'Filters ($count)' : 'Filters');
+  String get columnsShort => isEs ? 'Columnas' : 'Columns';
+  String get erShort => 'ER';
+  String get exportShort => isEs ? 'Exportar' : 'Export';
+  String get refreshShort => isEs ? 'Refrescar' : 'Refresh';
+  String rowsCountBadge(int count) =>
+      isEs ? '$count filas' : '$count rows';
+  String get recordDetailsTitle =>
+      isEs ? 'Detalles del Registro' : 'Record Details';
+  String get copyJsonBtn => isEs ? 'Copiar JSON' : 'Copy JSON';
+  String get jsonSectionLabel => 'JSON';
+  String get metadataSectionLabel => 'Metadata';
+  String get timestampSectionLabel => 'Timestamp';
+  String get auditActorSectionLabel => 'Audit actor';
+  String get fieldsSectionLabel => isEs ? 'Campos' : 'Fields';
+  String get editRowBtn => isEs ? 'Editar fila' : 'Edit row';
+  String get closeTooltip => isEs ? 'Cerrar' : 'Close';
+  String showingRowsFooter(int count, int offset, int ms) => isEs
+      ? 'Mostrando $count filas · Offset $offset · Consulta: $ms ms'
+      : 'Showing $count rows · Offset $offset · Query: $ms ms';
 }
