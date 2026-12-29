@@ -131,31 +131,32 @@ class _ConnectScreenState extends State<ConnectScreen> {
       text: db.names.isNotEmpty ? db.names.first : '',
     );
 
+    final s = context.read<AppState>().strings;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Conectar a ${db.name}'),
+        title: Text(s.connectToDbTitle(db.name)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Motor: ${db.engine.displayName} · Modo --tunnel local',
+              s.engineTunnelSubtitle(db.engine.displayName),
               style: Theme.of(ctx).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
             TextField(
               controller: dbUserCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Usuario de BD (--db-user)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: s.dbUserFlagLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: dbNameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Nombre de BD (--db-name)',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: s.dbNameFlagLabel,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -163,11 +164,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Abrir túnel y conectar'),
+            child: Text(s.openTunnelAndConnect),
           ),
         ],
       ),
@@ -272,10 +273,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final s = state.strings;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('pmtOpen'),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              state.toggleLocale();
+            },
+            icon: const Icon(Icons.language, size: 18),
+            label: Text(state.locale.shortLabel),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -288,19 +300,19 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   width: double.infinity,
                   child: CupertinoSlidingSegmentedControl<int>(
                     groupValue: _mainTab,
-                    children: const {
+                    children: {
                       0: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          'Teleport (--tunnel)',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                          s.tabTeleport,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                       1: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
+                        padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          'Conexión directa',
-                          style: TextStyle(fontWeight: FontWeight.w600),
+                          s.tabDirect,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                       ),
                     },
@@ -327,6 +339,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Widget _buildTeleportTab(AppState state) {
     final session = state.session;
+    final s = state.strings;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
@@ -342,7 +355,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Login de Teleport',
+                    s.teleportLoginTitle,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 12),
@@ -350,14 +363,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     width: double.infinity,
                     child: CupertinoSlidingSegmentedControl<bool>(
                       groupValue: _use2fa,
-                      children: const {
+                      children: {
                         true: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 7),
-                          child: Text('Con 2FA (TOTP)'),
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Text(s.with2faTotp),
                         ),
                         false: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 7),
-                          child: Text('Solo contraseña'),
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Text(s.passwordOnly),
                         ),
                       },
                       onValueChanged: (v) {
@@ -371,27 +384,27 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   const SizedBox(height: 12),
                   TextField(
                     controller: _proxyCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Proxy (--proxy)',
+                    decoration: InputDecoration(
+                      labelText: s.proxyLabel,
                       hintText: 'teleport.example.com',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _tpUserCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Usuario Teleport (--user)',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: s.teleportUserLabel,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _tpPassCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Contraseña',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: s.passwordLabel,
+                      border: const OutlineInputBorder(),
                     ),
                   ),
                   if (_use2fa) ...[
@@ -400,9 +413,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       controller: _otpCtrl,
                       keyboardType: TextInputType.number,
                       maxLength: 6,
-                      decoration: const InputDecoration(
-                        labelText: 'Código 2FA (Google Authenticator)',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: s.otpLabel,
+                        border: const OutlineInputBorder(),
                         counterText: '',
                       ),
                     ),
@@ -417,7 +430,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.login),
-                    label: const Text('Iniciar sesión en Teleport'),
+                    label: Text(s.signInTeleport),
                   ),
                 ],
               ),
@@ -433,14 +446,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 spacing: 4,
                 children: [
                   IconButton(
-                    tooltip: 'Actualizar BDs',
+                    tooltip: s.refreshDbsTooltip,
                     icon: const Icon(Icons.refresh),
                     onPressed: state.isLoading
                         ? null
                         : state.refreshTeleportDatabases,
                   ),
                   IconButton(
-                    tooltip: 'Cerrar sesión Teleport',
+                    tooltip: s.logoutTeleportTooltip,
                     icon: const Icon(Icons.logout),
                     onPressed: state.isLoading
                         ? null
@@ -448,21 +461,19 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             final ok = await showCupertinoDialog<bool>(
                               context: context,
                               builder: (ctx) => CupertinoAlertDialog(
-                                title: const Text('Cerrar sesión de Teleport'),
-                                content: const Text(
-                                  'Tendrás que volver a ingresar tu contraseña y código 2FA.',
-                                ),
+                                title: Text(s.logoutDialogTitle),
+                                content: Text(s.logoutDialogBody),
                                 actions: [
                                   CupertinoDialogAction(
                                     onPressed: () =>
                                         Navigator.of(ctx).pop(false),
-                                    child: const Text('Cancelar'),
+                                    child: Text(s.cancel),
                                   ),
                                   CupertinoDialogAction(
                                     isDestructiveAction: true,
                                     onPressed: () =>
                                         Navigator.of(ctx).pop(true),
-                                    child: const Text('Cerrar sesión'),
+                                    child: Text(s.signOut),
                                   ),
                                 ],
                               ),
@@ -481,14 +492,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
             width: double.infinity,
             child: CupertinoSlidingSegmentedControl<int>(
               groupValue: _teleportMode,
-              children: const {
+              children: {
                 0: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 7),
-                  child: Text('Túnel DB (--tunnel)'),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Text(s.modeDbTunnel),
                 ),
                 1: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 7),
-                  child: Text('Túnel SSH (-L)'),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  child: Text(s.modeSshTunnel),
                 ),
               },
               onValueChanged: (v) {
@@ -508,12 +519,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Túnel DB Teleport (--tunnel, sin contraseña)',
+                      s.dbTunnelTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Equivale a: tsh proxy db --tunnel --db-user=... --db-name=... <db>',
+                      s.dbTunnelHint,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
@@ -536,8 +547,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     const SizedBox(height: 12),
                     TextField(
                       controller: _tpDbServiceCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Recurso DB Teleport',
+                      decoration: InputDecoration(
+                        labelText: s.teleportDbResource,
                         hintText: 'my-postgres-db',
                       ),
                     ),
@@ -547,8 +558,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         Expanded(
                           child: TextField(
                             controller: _tpDbUserCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Usuario BD (--db-user)',
+                            decoration: InputDecoration(
+                              labelText: s.dbUserFlagLabel,
                             ),
                           ),
                         ),
@@ -556,8 +567,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         Expanded(
                           child: TextField(
                             controller: _tpDbNameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Base de datos (--db-name)',
+                            decoration: InputDecoration(
+                              labelText: s.dbNameFlagLabel,
                             ),
                           ),
                         ),
@@ -573,7 +584,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.vpn_key),
-                      label: const Text('Conectar con Teleport (--tunnel)'),
+                      label: Text(s.connectWithTeleport),
                     ),
                   ],
                 ),
@@ -587,12 +598,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Túnel SSH (-L) a RDS / Host remoto',
+                      s.sshTunnelTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Equivale a: tsh ssh -N -L <local>:<host>:<puerto> <user>@<nodo>',
+                      s.sshTunnelHint,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
@@ -601,8 +612,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         Expanded(
                           child: TextField(
                             controller: _sshUserCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Usuario SSH',
+                            decoration: InputDecoration(
+                              labelText: s.sshUserLabel,
                               hintText: 'dev',
                             ),
                           ),
@@ -612,8 +623,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           flex: 2,
                           child: TextField(
                             controller: _sshNodeCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Nodo SSH',
+                            decoration: InputDecoration(
+                              labelText: s.sshNodeLabel,
                               hintText: 'bastion-node',
                             ),
                           ),
@@ -627,8 +638,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           flex: 3,
                           child: TextField(
                             controller: _remoteHostCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Host remoto BD',
+                            decoration: InputDecoration(
+                              labelText: s.remoteDbHostLabel,
                               hintText: 'xxx.rds.amazonaws.com',
                             ),
                           ),
@@ -638,8 +649,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           child: TextField(
                             controller: _remotePortCtrl,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Puerto',
+                            decoration: InputDecoration(
+                              labelText: s.portLabel,
                             ),
                           ),
                         ),
@@ -672,8 +683,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         Expanded(
                           child: TextField(
                             controller: _sshDbNameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Base de datos',
+                            decoration: InputDecoration(
+                              labelText: s.databaseLabel,
                             ),
                           ),
                         ),
@@ -681,8 +692,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         Expanded(
                           child: TextField(
                             controller: _sshDbUserCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Usuario BD',
+                            decoration: InputDecoration(
+                              labelText: s.dbUserLabel,
                             ),
                           ),
                         ),
@@ -692,13 +703,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     TextField(
                       controller: _sshDbPassCtrl,
                       obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Contraseña BD',
+                      decoration: InputDecoration(
+                        labelText: s.dbPasswordLabel,
                       ),
                     ),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Usar SSL/TLS hacia BD'),
+                      title: Text(s.useSslToDb),
                       value: _sshUseSsl,
                       onChanged: (v) => setState(() => _sshUseSsl = v),
                     ),
@@ -712,7 +723,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.lan),
-                      label: const Text('Abrir túnel SSH y conectar'),
+                      label: Text(s.openSshAndConnect),
                     ),
                   ],
                 ),
@@ -720,15 +731,15 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
           const SizedBox(height: 12),
           Text(
-            'Bases de datos Teleport (${state.teleportDatabases.length})',
+            s.teleportDbsCount(state.teleportDatabases.length),
             style: Theme.of(context).textTheme.titleSmall,
           ),
           const SizedBox(height: 8),
           if (state.teleportDatabases.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(24),
+            Padding(
+              padding: const EdgeInsets.all(24),
               child: Center(
-                child: Text('No se encontraron bases de datos en este clúster.'),
+                child: Text(s.noTeleportDbs),
               ),
             )
           else
@@ -760,6 +771,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   Widget _buildDirectTab(AppState state) {
+    final s = state.strings;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
@@ -810,9 +822,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       child: TextField(
                         controller: _portCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Puerto',
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          labelText: s.portLabel,
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -821,31 +833,31 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: _dbCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Base de datos',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: s.databaseLabel,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _userCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Usuario',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: s.userLabel,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _passCtrl,
                   obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Contraseña',
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: s.passwordLabel,
+                    border: const OutlineInputBorder(),
                   ),
                 ),
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Usar SSL/TLS'),
+                  title: Text(s.useSslLabel),
                   value: _useSsl,
                   onChanged: (v) => setState(() => _useSsl = v),
                 ),
@@ -859,7 +871,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.bolt),
-                  label: const Text('Conectar'),
+                  label: Text(s.connectBtn),
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
@@ -867,7 +879,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       ? null
                       : () => context.read<AppState>().connectDemo(),
                   icon: const Icon(Icons.science_outlined),
-                  label: const Text('Ver datos Mock (Demo)'),
+                  label: Text(s.viewMockDemoBtn),
                 ),
               ],
             ),

@@ -1,0 +1,213 @@
+import 'dart:ui' as ui;
+
+/// Supported UI languages in pmtOpen.
+enum AppLocale {
+  es('es', 'ES'),
+  en('en', 'EN');
+
+  final String code;
+  final String shortLabel;
+  const AppLocale(this.code, this.shortLabel);
+
+  static AppLocale fromCode(String? code) {
+    if (code != null && code.toLowerCase().startsWith('en')) {
+      return AppLocale.en;
+    }
+    return AppLocale.es;
+  }
+
+  static AppLocale fromSystem() {
+    final sys = ui.PlatformDispatcher.instance.locale.languageCode;
+    return sys.toLowerCase().startsWith('en') ? AppLocale.en : AppLocale.es;
+  }
+}
+
+/// Centralized English and Spanish UI copy for pmtOpen.
+class AppStrings {
+  final AppLocale locale;
+  const AppStrings(this.locale);
+
+  bool get isEs => locale == AppLocale.es;
+
+  String get switchLanguageTooltip =>
+      isEs ? 'Cambiar idioma (ES/EN)' : 'Switch language (ES/EN)';
+
+  // Connect screen tabs & headers
+  String get tabTeleport => 'Teleport (--tunnel)';
+  String get tabDirect => isEs ? 'Conexión directa' : 'Direct connection';
+
+  // Teleport login
+  String get teleportLoginTitle =>
+      isEs ? 'Login de Teleport' : 'Teleport Login';
+  String get with2faTotp => isEs ? 'Con 2FA (TOTP)' : 'With 2FA (TOTP)';
+  String get passwordOnly => isEs ? 'Solo contraseña' : 'Password only';
+  String get proxyLabel => 'Proxy (--proxy)';
+  String get teleportUserLabel =>
+      isEs ? 'Usuario Teleport (--user)' : 'Teleport User (--user)';
+  String get passwordLabel => isEs ? 'Contraseña' : 'Password';
+  String get otpLabel => isEs
+      ? 'Código 2FA (Google Authenticator)'
+      : '2FA Code (Google Authenticator)';
+  String get signInTeleport =>
+      isEs ? 'Iniciar sesión en Teleport' : 'Sign in to Teleport';
+
+  // Active Teleport session
+  String get refreshDbsTooltip =>
+      isEs ? 'Actualizar BDs' : 'Refresh databases';
+  String get logoutTeleportTooltip =>
+      isEs ? 'Cerrar sesión Teleport' : 'Sign out of Teleport';
+  String get logoutDialogTitle =>
+      isEs ? 'Cerrar sesión de Teleport' : 'Sign out of Teleport';
+  String get logoutDialogBody => isEs
+      ? 'Tendrás que volver a ingresar tu contraseña y código 2FA.'
+      : 'You will need to re-enter your password and 2FA code.';
+  String get cancel => isEs ? 'Cancelar' : 'Cancel';
+  String get signOut => isEs ? 'Cerrar sesión' : 'Sign out';
+
+  // Teleport tunnel modes
+  String get modeDbTunnel => isEs ? 'Túnel DB (--tunnel)' : 'DB Tunnel (--tunnel)';
+  String get modeSshTunnel => isEs ? 'Túnel SSH (-L)' : 'SSH Tunnel (-L)';
+  String get dbTunnelTitle => isEs
+      ? 'Túnel DB Teleport (--tunnel, sin contraseña)'
+      : 'Teleport DB Tunnel (--tunnel, passwordless)';
+  String get dbTunnelHint => isEs
+      ? 'Equivale a: tsh proxy db --tunnel --db-user=... --db-name=... <db>'
+      : 'Equivalent to: tsh proxy db --tunnel --db-user=... --db-name=... <db>';
+  String get teleportDbResource =>
+      isEs ? 'Recurso DB Teleport' : 'Teleport DB Resource';
+  String get dbUserFlagLabel =>
+      isEs ? 'Usuario BD (--db-user)' : 'DB User (--db-user)';
+  String get dbNameFlagLabel =>
+      isEs ? 'Base de datos (--db-name)' : 'Database (--db-name)';
+  String get connectWithTeleport =>
+      isEs ? 'Conectar con Teleport (--tunnel)' : 'Connect via Teleport (--tunnel)';
+
+  String get sshTunnelTitle => isEs
+      ? 'Túnel SSH (-L) a RDS / Host remoto'
+      : 'SSH Tunnel (-L) to RDS / Remote Host';
+  String get sshTunnelHint => isEs
+      ? 'Equivale a: tsh ssh -N -L <local>:<host>:<puerto> <user>@<nodo>'
+      : 'Equivalent to: tsh ssh -N -L <local>:<host>:<port> <user>@<node>';
+  String get sshUserLabel => isEs ? 'Usuario SSH' : 'SSH User';
+  String get sshNodeLabel => isEs ? 'Nodo SSH' : 'SSH Node';
+  String get remoteDbHostLabel =>
+      isEs ? 'Host remoto BD' : 'Remote DB Host';
+  String get portLabel => isEs ? 'Puerto' : 'Port';
+  String get databaseLabel => isEs ? 'Base de datos' : 'Database';
+  String get dbUserLabel => isEs ? 'Usuario BD' : 'DB User';
+  String get dbPasswordLabel => isEs ? 'Contraseña BD' : 'DB Password';
+  String get useSslToDb =>
+      isEs ? 'Usar SSL/TLS hacia BD' : 'Use SSL/TLS to DB';
+  String get openSshAndConnect =>
+      isEs ? 'Abrir túnel SSH y conectar' : 'Open SSH tunnel & connect';
+
+  String teleportDbsCount(int count) => isEs
+      ? 'Bases de datos disponibles ($count)'
+      : 'Available databases ($count)';
+  String get noTeleportDbs => isEs
+      ? 'No se encontraron bases de datos en este clúster.'
+      : 'No databases found in this cluster.';
+  String connectToDbTitle(String name) =>
+      isEs ? 'Conectar a $name' : 'Connect to $name';
+  String engineTunnelSubtitle(String engine) => isEs
+      ? 'Motor: $engine · Modo --tunnel local'
+      : 'Engine: $engine · Local --tunnel mode';
+  String get openTunnelAndConnect =>
+      isEs ? 'Abrir túnel y conectar' : 'Open tunnel & connect';
+
+  // Direct connection
+  String get userLabel => isEs ? 'Usuario' : 'Username';
+  String get useSslLabel => isEs ? 'Usar SSL/TLS' : 'Use SSL/TLS';
+  String get connectBtn => isEs ? 'Conectar' : 'Connect';
+  String get viewMockDemoBtn =>
+      isEs ? 'Ver datos Mock (Demo)' : 'View Mock Data (Demo)';
+
+  // Explorer screen
+  String get switchToTableTooltip =>
+      isEs ? 'Cambiar a vista tabla' : 'Switch to table view';
+  String get switchToCardsTooltip =>
+      isEs ? 'Cambiar a vista tarjetas' : 'Switch to card view';
+  String get disconnectTooltip => isEs ? 'Desconectar' : 'Disconnect';
+  String get insertBtn => isEs ? 'Insertar' : 'Insert';
+  String get navTables => isEs ? 'Tablas' : 'Tables';
+  String get navSql => 'SQL';
+
+  String get tableLabel => isEs ? 'Tabla' : 'Table';
+  String get selectTablePlaceholder =>
+      isEs ? 'Seleccionar tabla...' : 'Select table...';
+  String selectTableTitle(int count) =>
+      isEs ? 'Seleccionar tabla ($count)' : 'Select table ($count)';
+  String get searchTableHint =>
+      isEs ? 'Buscar tabla...' : 'Search table...';
+  String get noMatchingTables => isEs
+      ? 'No hay tablas que coincidan.'
+      : 'No matching tables found.';
+
+  String get filterRecordsHint =>
+      isEs ? 'Filtrar registros...' : 'Filter records...';
+  String get sortTooltip =>
+      isEs ? 'Ordenar (ORDER BY)' : 'Sort (ORDER BY)';
+  String sortActiveTooltip(String col, bool asc) => isEs
+      ? 'Orden: $col (${asc ? "ASC" : "DESC"})'
+      : 'Order: $col (${asc ? "ASC" : "DESC"})';
+  String get sortSheetTitle =>
+      isEs ? 'Ordenar registros (ORDER BY)' : 'Sort records (ORDER BY)';
+  String get clearSort => isEs ? 'Quitar orden' : 'Clear sort';
+  String get ascLabel => isEs ? 'Ascendente (ASC)' : 'Ascending (ASC)';
+  String get descLabel => isEs ? 'Descendente (DESC)' : 'Descending (DESC)';
+
+  String visibleColsTooltip(int visible, int total) => isEs
+      ? 'Columnas visibles ($visible/$total)'
+      : 'Visible columns ($visible/$total)';
+  String visibleColsTitle(int visible, int total) => isEs
+      ? 'Columnas visibles ($visible/$total)'
+      : 'Visible columns ($visible/$total)';
+  String get allLabel => isEs ? 'Todas' : 'All';
+  String get applyLabel => isEs ? 'Aplicar' : 'Apply';
+  String get reloadTableTooltip =>
+      isEs ? 'Recargar tabla' : 'Reload table';
+
+  String get selectTablePrompt => isEs
+      ? 'Selecciona una tabla para ver sus datos.'
+      : 'Select a table to view its data.';
+  String get noRowsToShow =>
+      isEs ? 'Sin registros para mostrar.' : 'No records to display.';
+  String rowNumberLabel(int n) => isEs ? 'Fila #$n' : 'Row #$n';
+  String rowsFooter(int count, int offset, String? orderBy, bool asc, int ms) {
+    final orderPart = orderBy != null ? ' · $orderBy ${asc ? "↑" : "↓"}' : '';
+    return isEs
+        ? '$count filas · offset $offset$orderPart ($ms ms)'
+        : '$count rows · offset $offset$orderPart ($ms ms)';
+  }
+
+  String get noPkMessage => isEs
+      ? 'Esta tabla no tiene Primary Key; usa la Consola SQL para actualizar.'
+      : 'This table has no Primary Key; use the SQL Console to update.';
+  String insertCompleted(int affected) => isEs
+      ? 'INSERT completado ($affected fila/s)'
+      : 'INSERT completed ($affected row/s)';
+  String updateCompleted(int affected) => isEs
+      ? 'UPDATE completado ($affected fila/s)'
+      : 'UPDATE completed ($affected row/s)';
+  String queryExecutedRows(int affected) => isEs
+      ? 'Consulta ejecutada. Filas afectadas: $affected'
+      : 'Query executed. Affected rows: $affected';
+
+  // SQL Console
+  String get sqlInputLabel => isEs
+      ? 'Consulta SQL (SELECT / INSERT / UPDATE)'
+      : 'SQL Query (SELECT / INSERT / UPDATE)';
+  String get runSqlBtn => isEs ? 'Ejecutar SQL' : 'Run SQL';
+  String get sqlResultsPlaceholder => isEs
+      ? 'Los resultados aparecerán aquí.'
+      : 'Results will appear here.';
+
+  // Row editor
+  String get valuePlaceholder => isEs ? 'Valor' : 'Value';
+  String get requiredFieldError =>
+      isEs ? 'Campo obligatorio' : 'Required field';
+  String get saveUpdateBtn =>
+      isEs ? 'Guardar UPDATE' : 'Save UPDATE';
+  String get executeInsertBtn =>
+      isEs ? 'Ejecutar INSERT' : 'Run INSERT';
+}

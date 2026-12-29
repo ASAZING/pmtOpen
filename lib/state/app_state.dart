@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/app_strings.dart';
 import '../models/db_types.dart';
 import '../services/db/db_client.dart';
 import '../services/db/mock_db_client.dart';
@@ -11,6 +12,7 @@ class AppState extends ChangeNotifier {
   final TeleportBridge teleportBridge;
   final DbClient Function(DbConnectionConfig) dbClientFactory;
 
+  static const _prefLocaleKey = 'app_locale';
   static const _prefProxyKey = 'last_teleport_proxy';
   static const _prefUserKey = 'last_teleport_user';
   static const _prefSshUserKey = 'last_ssh_user';
@@ -35,6 +37,9 @@ class AppState extends ChangeNotifier {
   String? orderBy;
   bool ascending = true;
 
+  AppLocale locale = AppLocale.fromSystem();
+  AppStrings get strings => AppStrings(locale);
+
   bool isLoading = false;
   String? errorMessage;
 
@@ -58,6 +63,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
+    final savedLocale = prefs.getString(_prefLocaleKey);
+    if (savedLocale != null) {
+      locale = AppLocale.fromCode(savedLocale);
+    }
     lastProxy = prefs.getString(_prefProxyKey) ?? '';
     lastUsername = prefs.getString(_prefUserKey) ?? '';
     lastSshUser = prefs.getString(_prefSshUserKey) ?? '';
@@ -374,6 +383,17 @@ class AppState extends ChangeNotifier {
       activeTunnel = null;
     }
   }
+
+  Future<void> setLocale(AppLocale next) async {
+    if (locale == next) return;
+    locale = next;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefLocaleKey, next.code);
+  }
+
+  Future<void> toggleLocale() =>
+      setLocale(locale == AppLocale.es ? AppLocale.en : AppLocale.es);
 
   Future<void> _runBusy(Future<void> Function() action) async {
     isLoading = true;

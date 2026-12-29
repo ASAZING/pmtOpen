@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
+import '../state/app_state.dart';
 
 /// Modal bottom sheet for inserting a new row or updating an existing row.
 class RowEditorSheet extends StatefulWidget {
@@ -119,6 +121,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final s = context.watch<AppState>().strings;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + bottomInset),
@@ -208,7 +211,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
                           isDense: true,
                           hintText: col.defaultValue != null
                               ? 'Default: ${col.defaultValue}'
-                              : (isNull ? 'NULL' : 'Valor'),
+                              : (isNull ? 'NULL' : s.valuePlaceholder),
                         ),
                         validator: (val) {
                           if (readOnlyPk || isNull) return null;
@@ -216,7 +219,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
                             return null;
                           }
                           if (!col.isNullable && (val == null || val.isEmpty)) {
-                            return 'Campo obligatorio';
+                            return s.requiredFieldError;
                           }
                           return null;
                         },
@@ -239,7 +242,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.save),
-              label: Text(widget.isUpdate ? 'Guardar UPDATE' : 'Ejecutar INSERT'),
+              label: Text(widget.isUpdate ? s.saveUpdateBtn : s.executeInsertBtn),
             ),
           ),
         ],

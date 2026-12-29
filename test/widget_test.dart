@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpsg/l10n/app_strings.dart';
 import 'package:openpsg/main.dart';
 import 'package:openpsg/models/db_types.dart';
 import 'package:openpsg/services/db/db_client.dart';
@@ -228,6 +229,7 @@ void main() {
 
   testWidgets('PmtOpenApp renders Teleport login screen', (tester) async {
     final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: state,
@@ -260,5 +262,23 @@ void main() {
 
     await state.updateRow({'name': 'Updated User'}, {'id': 99});
     expect(state.tableData?.rows.last['name'], 'Updated User');
+  });
+
+  testWidgets('Language toggle switches UI between Spanish and English',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+
+    expect(find.text('Iniciar sesión en Teleport'), findsOneWidget);
+    await tester.tap(find.text('ES'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to Teleport'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
   });
 }

@@ -50,6 +50,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
 
   Future<void> _openTablePicker(AppState state) async {
     final tables = state.tables;
+    final s = state.strings;
     if (tables.isEmpty) return;
 
     final selected = await showModalBottomSheet<TableInfo>(
@@ -90,7 +91,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Seleccionar tabla (${tables.length})',
+                            s.selectTableTitle(tables.length),
                             style: Theme.of(ctx).textTheme.titleMedium,
                           ),
                         ),
@@ -103,9 +104,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     const SizedBox(height: 10),
                     TextField(
                       autofocus: true,
-                      decoration: const InputDecoration(
-                        hintText: 'Buscar tabla...',
-                        prefixIcon: Icon(Icons.search),
+                      decoration: InputDecoration(
+                        hintText: s.searchTableHint,
+                        prefixIcon: const Icon(Icons.search),
                         isDense: true,
                       ),
                       onChanged: (v) => setModalState(() => query = v),
@@ -113,7 +114,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     const SizedBox(height: 10),
                     Expanded(
                       child: filtered.isEmpty
-                          ? const Center(child: Text('No hay tablas que coincidan.'))
+                          ? Center(child: Text(s.noMatchingTables))
                           : ListView.builder(
                               controller: scrollCtrl,
                               itemCount: filtered.length,
@@ -161,6 +162,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
 
   Future<void> _openSortSheet(AppState state, List<String> allColumns) async {
     if (allColumns.isEmpty) return;
+    final s = state.strings;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -181,7 +183,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Ordenar registros (ORDER BY)',
+                        s.sortSheetTitle,
                         style: Theme.of(ctx).textTheme.titleMedium,
                       ),
                     ),
@@ -191,7 +193,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                           Navigator.of(ctx).pop();
                           state.setSort(null, true);
                         },
-                        child: const Text('Quitar orden'),
+                        child: Text(s.clearSort),
                       ),
                   ],
                 ),
@@ -200,14 +202,14 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                   width: double.infinity,
                   child: CupertinoSlidingSegmentedControl<bool>(
                     groupValue: asc,
-                    children: const {
+                    children: {
                       true: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 7),
-                        child: Text('Ascendente (ASC)'),
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Text(s.ascLabel),
                       ),
                       false: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 7),
-                        child: Text('Descendente (DESC)'),
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Text(s.descLabel),
                       ),
                     },
                     onValueChanged: (v) {
@@ -250,8 +252,9 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     );
   }
 
-  Future<void> _openColumnsSheet(List<String> allColumns) async {
+  Future<void> _openColumnsSheet(AppState state, List<String> allColumns) async {
     if (allColumns.isEmpty) return;
+    final s = state.strings;
 
     final current = Set<String>.from(_visibleColumns ?? allColumns);
     await showModalBottomSheet<void>(
@@ -270,7 +273,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Columnas visibles (${current.length}/${allColumns.length})',
+                      s.visibleColsTitle(current.length, allColumns.length),
                       style: Theme.of(ctx).textTheme.titleMedium,
                     ),
                   ),
@@ -282,7 +285,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                           ..addAll(allColumns);
                       });
                     },
-                    child: const Text('Todas'),
+                    child: Text(s.allLabel),
                   ),
                 ],
               ),
@@ -317,7 +320,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                   setState(() => _visibleColumns = current);
                   Navigator.of(ctx).pop();
                 },
-                child: const Text('Aplicar'),
+                child: Text(s.applyLabel),
               ),
             ],
           ),
@@ -341,7 +344,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           final affected = await state.insertRow(values);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('INSERT completado ($affected fila/s)')),
+              SnackBar(content: Text(state.strings.insertCompleted(affected))),
             );
           }
         },
@@ -359,10 +362,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     final pkCols = state.selectedColumns.where((c) => c.isPrimaryKey).toList();
     if (pkCols.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Esta tabla no tiene Primary Key; usa la Consola SQL para actualizar.',
-          ),
+        SnackBar(
+          content: Text(state.strings.noPkMessage),
         ),
       );
       return;
@@ -384,7 +385,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           final affected = await state.updateRow(values, primaryKeys);
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('UPDATE completado ($affected fila/s)')),
+              SnackBar(content: Text(state.strings.updateCompleted(affected))),
             );
           }
         },
@@ -423,6 +424,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final s = state.strings;
     final cfg = state.activeDbConfig;
     final tunnel = state.activeTunnel;
     final isCardView = _useCardView(context);
@@ -450,42 +452,54 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           ],
         ),
         actions: [
+          TextButton.icon(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              state.toggleLocale();
+            },
+            icon: const Icon(Icons.language, size: 18),
+            label: Text(state.locale.shortLabel),
+          ),
           if (_tabIndex == 0)
             IconButton(
-              tooltip: isCardView ? 'Cambiar a vista tabla' : 'Cambiar a vista tarjetas',
+              tooltip: isCardView ? s.switchToTableTooltip : s.switchToCardsTooltip,
               icon: Icon(isCardView ? Icons.table_chart_outlined : Icons.view_agenda_outlined),
               onPressed: () {
                 setState(() => _cardViewOverride = !isCardView);
               },
             ),
           IconButton(
-            tooltip: 'Desconectar',
+            tooltip: s.disconnectTooltip,
             icon: const Icon(Icons.power_settings_new),
             onPressed: state.isLoading ? null : state.disconnectDb,
           ),
         ],
       ),
-      body: _tabIndex == 0 ? _buildTableTab(state, isCardView) : _buildSqlTab(state),
+      body: SafeArea(
+        child: _tabIndex == 0
+            ? _buildTableTab(state, isCardView)
+            : _buildSqlTab(state),
+      ),
       floatingActionButton: _tabIndex == 0 && state.selectedTable != null
           ? FloatingActionButton.extended(
               onPressed: state.isLoading ? null : () => _openInsertSheet(state),
               icon: const Icon(Icons.add),
-              label: const Text('Insertar'),
+              label: Text(s.insertBtn),
             )
           : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.table_rows_outlined),
-            selectedIcon: Icon(Icons.table_rows),
-            label: 'Tablas',
+            icon: const Icon(Icons.table_rows_outlined),
+            selectedIcon: const Icon(Icons.table_rows),
+            label: s.navTables,
           ),
           NavigationDestination(
-            icon: Icon(Icons.terminal_outlined),
-            selectedIcon: Icon(Icons.terminal),
-            label: 'SQL',
+            icon: const Icon(Icons.terminal_outlined),
+            selectedIcon: const Icon(Icons.terminal),
+            label: s.navSql,
           ),
         ],
       ),
@@ -493,97 +507,120 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   }
 
   Widget _buildTableTab(AppState state, bool isCardView) {
+    final s = state.strings;
     final data = state.tableData;
     final allCols = data?.columns ?? const <String>[];
     final visibleCols = _effectiveColumns(allCols);
     final filteredRows = data == null ? const <Map<String, dynamic>>[] : _filterRows(data.rows);
+    final isCompactHeight = MediaQuery.of(context).size.height < 520;
+
+    final tableSelector = InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: state.isLoading || state.tables.isEmpty
+          ? null
+          : () => _openTablePicker(state),
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: s.tableLabel,
+          prefixIcon: const Icon(Icons.table_rows_outlined, size: 20),
+          suffixIcon: const Icon(Icons.arrow_drop_down),
+          isDense: true,
+        ),
+        child: Text(
+          state.selectedTable?.qualifiedName ?? s.selectTablePlaceholder,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w500),
+        ),
+      ),
+    );
+
+    final filterField = TextField(
+      controller: _searchCtrl,
+      decoration: InputDecoration(
+        hintText: s.filterRecordsHint,
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixIcon: _searchQuery.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear, size: 18),
+                onPressed: () {
+                  _searchCtrl.clear();
+                  setState(() => _searchQuery = '');
+                },
+              )
+            : null,
+        isDense: true,
+      ),
+      onChanged: (v) => setState(() => _searchQuery = v),
+    );
+
+    final actionButtons = <Widget>[
+      IconButton.filledTonal(
+        tooltip: state.orderBy != null
+            ? s.sortActiveTooltip(state.orderBy!, state.ascending)
+            : s.sortTooltip,
+        icon: Badge(
+          isLabelVisible: state.orderBy != null,
+          label: Text(state.ascending ? '↑' : '↓'),
+          child: const Icon(Icons.sort),
+        ),
+        onPressed: state.isLoading || allCols.isEmpty
+            ? null
+            : () => _openSortSheet(state, allCols),
+      ),
+      const SizedBox(width: 4),
+      IconButton.filledTonal(
+        tooltip: s.visibleColsTooltip(visibleCols.length, allCols.length),
+        icon: Badge(
+          isLabelVisible:
+              allCols.isNotEmpty && visibleCols.length < allCols.length,
+          label: Text('${visibleCols.length}'),
+          child: const Icon(Icons.view_column_outlined),
+        ),
+        onPressed: state.isLoading || allCols.isEmpty
+            ? null
+            : () => _openColumnsSheet(state, allCols),
+      ),
+      const SizedBox(width: 4),
+      IconButton.filledTonal(
+        tooltip: s.reloadTableTooltip,
+        icon: const Icon(Icons.refresh),
+        onPressed: state.isLoading || state.selectedTable == null
+            ? null
+            : () => state.changePage(state.offset),
+      ),
+    ];
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: state.isLoading || state.tables.isEmpty
-                ? null
-                : () => _openTablePicker(state),
-            child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Tabla',
-                prefixIcon: Icon(Icons.table_rows_outlined),
-                suffixIcon: Icon(Icons.arrow_drop_down),
-                isDense: true,
-              ),
-              child: Text(
-                state.selectedTable?.qualifiedName ?? 'Seleccionar tabla...',
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
+        if (isCompactHeight)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+            child: Row(
+              children: [
+                Expanded(flex: 2, child: tableSelector),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: filterField),
+                const SizedBox(width: 6),
+                ...actionButtons,
+              ],
+            ),
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: tableSelector,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                Expanded(child: filterField),
+                const SizedBox(width: 6),
+                ...actionButtons,
+              ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _searchCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'Filtrar registros...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                  ),
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                ),
-              ),
-              const SizedBox(width: 6),
-              IconButton.filledTonal(
-                tooltip: state.orderBy != null
-                    ? 'Orden: ${state.orderBy} (${state.ascending ? "ASC" : "DESC"})'
-                    : 'Ordenar (ORDER BY)',
-                icon: Badge(
-                  isLabelVisible: state.orderBy != null,
-                  label: Text(state.ascending ? '↑' : '↓'),
-                  child: const Icon(Icons.sort),
-                ),
-                onPressed: state.isLoading || allCols.isEmpty
-                    ? null
-                    : () => _openSortSheet(state, allCols),
-              ),
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                tooltip: 'Columnas visibles (${visibleCols.length}/${allCols.length})',
-                icon: Badge(
-                  isLabelVisible:
-                      allCols.isNotEmpty && visibleCols.length < allCols.length,
-                  label: Text('${visibleCols.length}'),
-                  child: const Icon(Icons.view_column_outlined),
-                ),
-                onPressed: state.isLoading || allCols.isEmpty
-                    ? null
-                    : () => _openColumnsSheet(allCols),
-              ),
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                tooltip: 'Recargar tabla',
-                icon: const Icon(Icons.refresh),
-                onPressed: state.isLoading || state.selectedTable == null
-                    ? null
-                    : () => state.changePage(state.offset),
-              ),
-            ],
-          ),
-        ),
+        ],
         if (state.isLoading) const LinearProgressIndicator(),
         if (state.errorMessage != null)
           Padding(
@@ -595,7 +632,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           ),
         Expanded(
           child: data == null
-              ? const Center(child: Text('Selecciona una tabla para ver sus datos.'))
+              ? Center(child: Text(s.selectTablePrompt))
               : isCardView
                   ? _buildCardList(
                       state,
@@ -604,6 +641,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                       onRowTap: (row) => _openUpdateSheet(state, row),
                     )
                   : _buildDataGrid(
+                      state,
                       QueryResult(
                         columns: visibleCols,
                         rows: filteredRows,
@@ -626,13 +664,19 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             ),
             child: Row(
               children: [
-                Text(
-                  '${filteredRows.length} filas · offset ${state.offset}'
-                  '${state.orderBy != null ? " · ${state.orderBy} ${state.ascending ? "↑" : "↓"}" : ""}'
-                  ' (${data.executionMs} ms)',
-                  style: Theme.of(context).textTheme.bodySmall,
+                Expanded(
+                  child: Text(
+                    s.rowsFooter(
+                      filteredRows.length,
+                      state.offset,
+                      state.orderBy,
+                      state.ascending,
+                      data.executionMs,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-                const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.chevron_left),
                   onPressed: state.isLoading || state.offset == 0
@@ -662,7 +706,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     required void Function(Map<String, dynamic> row) onRowTap,
   }) {
     if (rows.isEmpty) {
-      return const Center(child: Text('Sin registros para mostrar.'));
+      return Center(child: Text(state.strings.noRowsToShow));
     }
 
     final pkNames = state.selectedColumns
@@ -679,7 +723,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
         final row = rows[index];
         final pkLabel = pkNames.isNotEmpty
             ? pkNames.map((k) => '$k: ${row[k]}').join(' · ')
-            : 'Fila #${state.offset + index + 1}';
+            : state.strings.rowNumberLabel(state.offset + index + 1);
 
         final bodyCols = columns.where((c) => !pkNames.contains(c)).toList();
 
@@ -806,6 +850,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   }
 
   Widget _buildDataGrid(
+    AppState state,
     QueryResult result, {
     void Function(String column)? onSort,
     void Function(Map<String, dynamic> row)? onRowTap,
@@ -813,7 +858,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     if (result.columns.isEmpty) {
       return Center(
         child: Text(
-          'Consulta ejecutada. Filas afectadas: ${result.affectedRows ?? 0}',
+          state.strings.queryExecutedRows(result.affectedRows ?? 0),
         ),
       );
     }
@@ -864,14 +909,17 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
   }
 
   Widget _buildSqlTab(AppState state) {
+    final s = state.strings;
     final tableName = state.selectedTable?.qualifiedName ?? 'users';
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
+
+    Widget buildEditor({required int minLines, required int maxLines}) {
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Wrap(
             spacing: 8,
+            runSpacing: 4,
             children: [
               ActionChip(
                 label: const Text('SELECT * LIMIT 20'),
@@ -890,11 +938,11 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           const SizedBox(height: 8),
           TextField(
             controller: _sqlCtrl,
-            minLines: 3,
-            maxLines: 6,
+            minLines: minLines,
+            maxLines: maxLines,
             style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-            decoration: const InputDecoration(
-              labelText: 'Consulta SQL (SELECT / INSERT / UPDATE)',
+            decoration: InputDecoration(
+              labelText: s.sqlInputLabel,
               hintText: 'SELECT * FROM users LIMIT 20;',
             ),
           ),
@@ -908,7 +956,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.play_arrow),
-            label: const Text('Ejecutar SQL'),
+            label: Text(s.runSqlBtn),
           ),
           if (_sqlError != null) ...[
             const SizedBox(height: 8),
@@ -917,14 +965,69 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ],
-          const SizedBox(height: 8),
-          Expanded(
-            child: _sqlResult == null
-                ? const Center(child: Text('Los resultados aparecerán aquí.'))
-                : _buildDataGrid(_sqlResult!),
-          ),
         ],
-      ),
+      );
+    }
+
+    Widget buildResults() {
+      return _sqlResult == null
+          ? Center(child: Text(s.sqlResultsPlaceholder))
+          : _buildDataGrid(state, _sqlResult!);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isLandscapeSplit =
+            constraints.maxWidth >= 560 && constraints.maxHeight < 520;
+
+        if (isLandscapeSplit) {
+          return Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: buildEditor(minLines: 2, maxLines: 5),
+                  ),
+                ),
+                const VerticalDivider(width: 24),
+                Expanded(
+                  flex: 6,
+                  child: buildResults(),
+                ),
+              ],
+            ),
+          );
+        }
+
+        if (constraints.maxHeight < 340) {
+          return ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.all(12),
+            children: [
+              buildEditor(minLines: 2, maxLines: 4),
+              const SizedBox(height: 12),
+              SizedBox(height: 220, child: buildResults()),
+            ],
+          );
+        }
+
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              buildEditor(minLines: 3, maxLines: 6),
+              const SizedBox(height: 8),
+              Expanded(child: buildResults()),
+            ],
+          ),
+        );
+      },
     );
   }
 }
