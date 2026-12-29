@@ -1,83 +1,98 @@
 # pmtOpen
 
-Cliente móvil de bases de datos **PostgreSQL** y **MySQL** para **Android**, construido con **Flutter** y un puente nativo en **Go** (`gomobile`) que integra autenticación **Teleport** (usuario, contraseña y 2FA TOTP con Google Authenticator) y túneles locales automáticos directamente en el dispositivo.
+Mobile **PostgreSQL** and **MySQL** database client for **Android**, built with **Flutter** and a native **Go** (`gomobile`) bridge that integrates **Teleport** authentication (username, password, and TOTP 2FA with Google Authenticator or password-only) and automatic on-device local tunnels.
 
-> Desarrollado con **Antigravity** (asistente de IA de Google DeepMind con **Gemini**).
-
----
-
-## Características principales
-
-- **Autenticación Teleport nativa (2FA TOTP)**:
-  - Inicia sesión contra tu Proxy Teleport (por ejemplo `teleport.example.com`) usando usuario, contraseña y código de 6 dígitos de **Google Authenticator**.
-- **Túnel SSH local parametrizable (`tsh ssh -N -L`)**:
-  - Reenvío de puertos seguro desde el teléfono (`127.0.0.1:<puerto_local>`) hacia nodos bastión y bases de datos remotas (ej. Amazon RDS PostgreSQL / MySQL) sin depender de Termux ni herramientas externas.
-- **Descubrimiento de bases de datos Teleport (`--tunnel`)**:
-  - Lista bases de datos registradas en el clúster y abre túneles locales mTLS + ALPN.
-- **Explorador y editor SQL (PostgreSQL y MySQL)**:
-  - Listado de tablas e inspección de columnas y *Primary Keys*.
-  - Lectura de registros paginada y ordenable por columna.
-  - Formularios dinámicos para **`INSERT`** y **`UPDATE`** (al tocar una fila con *Primary Key*).
-  - Consola SQL libre para consultas personalizadas.
-- **Conexión directa**:
-  - Soporte adicional para conexiones directas TCP/SSL sin Teleport.
+> Built with **Antigravity** (Google DeepMind AI assistant powered by **Gemini**).
 
 ---
 
-## Arquitectura
+## Key Features
+
+- **Native Teleport Authentication (2FA TOTP or Password-Only)**:
+  - Sign in to your Teleport Proxy (e.g., `teleport.example.com`) using username, password, and an optional 6-digit **Google Authenticator** code.
+- **On-Device DB Tunnel (`tsh proxy db --tunnel`)**:
+  - Automatic mTLS + ALPN local port forwarding on `127.0.0.1:<local_port>` without requiring a DB password.
+- **Configurable SSH Tunnel (`tsh ssh -N -L`)**:
+  - Secure port forwarding from your phone through a Teleport SSH bastion node to Amazon RDS or remote PostgreSQL/MySQL hosts—no Termux or external tools needed.
+- **PostgreSQL & MySQL Explorer**:
+  - Searchable table picker for databases with many tables.
+  - **Card View** (mobile-first) and **Table View** with bidirectional scrolling.
+  - Server-side sorting (`ORDER BY` ASC/DESC), visible column selector, quick row filter, and pagination.
+  - Dynamic forms for **`INSERT`** and **`UPDATE`** (tap any row with a Primary Key).
+  - Free-form **SQL Console** with a responsive 2-pane split layout in landscape mode.
+- **Direct Connection & Mock Mode**:
+  - Standard TCP/SSL direct connections plus a built-in **Mock / Demo** mode to preview the UI immediately.
+- **Bilingual (EN / ES)**:
+  - Automatic system locale detection with a one-tap `EN / ES` language switcher.
+
+---
+
+## Screenshots
+
+| Teleport Login | Direct Connection & Mock | Explorer (Card View) |
+| :---: | :---: | :---: |
+| ![Teleport Login](docs/screenshots/01_teleport_login.png) | ![Direct Connection and Mock](docs/screenshots/02_direct_mock.png) | ![Card View](docs/screenshots/03_explorer_cards.png) |
+
+| Explorer (Table View) | Row Editor (UPDATE / INSERT) | SQL Console |
+| :---: | :---: | :---: |
+| ![Table View](docs/screenshots/04_explorer_table.png) | ![Row Editor](docs/screenshots/05_row_editor.png) | ![SQL Console](docs/screenshots/06_sql_console.png) |
+
+---
+
+## Architecture
 
 ```text
 Flutter UI (Dart)
-  ├── DbClient (postgres 3.9.0 / mysql_client 0.0.27) ──► 127.0.0.1:<puerto_local>
+  ├── DbClient (postgres 3.9.0 / mysql_client 0.0.27) ──► 127.0.0.1:<local_port>
   └── MethodChannel ("com.openpsg/teleport")
         └── Android MainActivity.kt
               └── teleport_bridge.aar (Go + gomobile + teleport/api)
-                    ├── Login MFA TOTP (/v1/webapi/mfa/login/finish)
-                    ├── Túnel SSH -L (proxy.Client.DialHost + ssh.Client.Dial)
-                    └── Túnel DB mTLS + ALPN (GenerateUserCerts + tls.Dial)
+                    ├── MFA / Password Login (/v1/webapi/mfa/login/finish)
+                    ├── SSH -L Tunnel (proxy.Client.DialHost + ssh.Client.Dial)
+                    └── DB mTLS + ALPN Tunnel (GenerateUserCerts + tls.Dial)
 ```
 
 ---
 
-## Requisitos de compilación
+## Build Requirements
 
 - **Flutter** `3.47+` (Dart `3.13+`)
 - **Java JDK 17**
-- **Android SDK** (`cmdline-tools`, `platforms`, `build-tools`) y **Android NDK** (`27.x`)
-- **Go** `1.25+` y **`gomobile`**
+- **Android SDK** (`cmdline-tools`, `platforms`, `build-tools`) and **Android NDK** (`27.x`)
+- **Go** `1.25+` and **`gomobile`**
 
 ---
 
-## Compilación e instalación en Android
+## Building & Installing on Android
 
-1. **Compilar el puente nativo Go (`teleport_bridge.aar`)**:
+1. **Compile the Go Teleport bridge (`teleport_bridge.aar`)**:
    ```bash
    go install golang.org/x/mobile/cmd/gomobile@latest
    gomobile init
    ./go_bridge/build_android.sh
    ```
-   Esto genera `android/app/libs/teleport_bridge.aar` (enlazado automáticamente en `android/app/build.gradle.kts`).
+   This outputs `android/app/libs/teleport_bridge.aar` (automatically linked in `android/app/build.gradle.kts`).
 
-2. **Ejecutar análisis y pruebas**:
+2. **Run static analysis and tests**:
    ```bash
    flutter analyze
    flutter test
    ```
 
-3. **Compilar el APK e instalar por ADB**:
+3. **Build the APK and install via ADB**:
    ```bash
-   flutter build apk --debug
-   adb install -r build/app/outputs/flutter-apk/app-debug.apk
+   flutter build apk --release
+   adb install -r build/app/outputs/flutter-apk/app-release.apk
    ```
 
 ---
 
-## Créditos
+## Credits
 
-Proyecto **pmtOpen** diseñado, programado y compilado con **Antigravity** (Google DeepMind / **Gemini**).
+**pmtOpen** was designed, programmed, and compiled with **Antigravity** (Google DeepMind / **Gemini**).
 
 ---
 
-## Licencia
+## License
 
-Distribuido bajo la licencia **MIT**. Consulta el archivo [LICENSE](LICENSE) para más información.
+Distributed under the **MIT** License. See [LICENSE](LICENSE) for more information.
