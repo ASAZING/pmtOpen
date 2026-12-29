@@ -13,11 +13,11 @@ class FullSchemaSheet extends StatefulWidget {
   const FullSchemaSheet({super.key});
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => const FullSchemaSheet(),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const FullSchemaSheet(),
+      ),
     );
   }
 
@@ -64,103 +64,88 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
     final theme = Theme.of(context);
     final tables = state.tables;
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.85,
-      minChildSize: 0.5,
-      maxChildSize: 0.96,
-      builder: (_, scrollCtrl) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.account_tree_outlined),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        s.fullSchemaTitle,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      if (!_loading && _error == null)
-                        Text(
-                          s.tablesAndRelationsSummary(
-                            tables.length,
-                            _foreignKeys.length,
-                          ),
-                          style: theme.textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
+            Text(s.fullSchemaTitle),
+            if (!_loading && _error == null)
+              Text(
+                s.tablesAndRelationsSummary(
+                  tables.length,
+                  _foreignKeys.length,
                 ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () => Navigator.of(context).pop(),
+                style: theme.textTheme.bodySmall,
+              ),
+          ],
+        ),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: Column(
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: CupertinoSlidingSegmentedControl<int>(
+                  groupValue: _tab,
+                  children: {
+                    0: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Text(s.schemaTabTables),
+                    ),
+                    1: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Text(s.schemaTabRelations),
+                    ),
+                    2: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Text(s.schemaTabDiagram),
+                    ),
+                  },
+                  onValueChanged: (v) {
+                    if (v != null) setState(() => _tab = v);
+                  },
+                ),
+              ),
+              if (_tab != 2) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  decoration: InputDecoration(
+                    hintText: s.searchTableHint,
+                    prefixIcon: const Icon(Icons.search, size: 20),
+                    isDense: true,
+                  ),
+                  onChanged: (v) =>
+                      setState(() => _query = v.trim().toLowerCase()),
                 ),
               ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<int>(
-                groupValue: _tab,
-                children: {
-                  0: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Text(s.schemaTabTables),
-                  ),
-                  1: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Text(s.schemaTabRelations),
-                  ),
-                  2: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Text(s.schemaTabDiagram),
-                  ),
-                },
-                onValueChanged: (v) {
-                  if (v != null) setState(() => _tab = v);
-                },
-              ),
-            ),
-            if (_tab != 2) ...[
               const SizedBox(height: 10),
-              TextField(
-                decoration: InputDecoration(
-                  hintText: s.searchTableHint,
-                  prefixIcon: const Icon(Icons.search, size: 20),
-                  isDense: true,
-                ),
-                onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _error != null
+                        ? Center(
+                            child: Text(
+                              _error!,
+                              style: TextStyle(color: theme.colorScheme.error),
+                            ),
+                          )
+                        : switch (_tab) {
+                            0 => _buildTablesList(tables),
+                            1 => _buildRelationsList(),
+                            _ => _buildDiagram(tables),
+                          },
               ),
             ],
-            const SizedBox(height: 10),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _error != null
-                      ? Center(
-                          child: Text(
-                            _error!,
-                            style: TextStyle(color: theme.colorScheme.error),
-                          ),
-                        )
-                      : switch (_tab) {
-                          0 => _buildTablesList(tables, scrollCtrl),
-                          1 => _buildRelationsList(scrollCtrl),
-                          _ => _buildDiagram(tables),
-                        },
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTablesList(List<TableInfo> tables, ScrollController scrollCtrl) {
+  Widget _buildTablesList(List<TableInfo> tables) {
     final theme = Theme.of(context);
     final filtered = _query.isEmpty
         ? tables
@@ -175,7 +160,7 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
     }
 
     return ListView.builder(
-      controller: scrollCtrl,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: filtered.length,
       itemBuilder: (_, idx) {
         final t = filtered[idx];
@@ -185,6 +170,7 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
             .toList();
 
         return Card(
+          margin: const EdgeInsets.only(bottom: 8),
           child: ExpansionTile(
             leading: const Icon(Icons.table_chart_outlined),
             title: Text(
@@ -243,7 +229,7 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
     );
   }
 
-  Widget _buildRelationsList(ScrollController scrollCtrl) {
+  Widget _buildRelationsList() {
     final s = context.read<AppState>().strings;
     final filtered = _query.isEmpty
         ? _foreignKeys
@@ -267,11 +253,12 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
     }
 
     return ListView.builder(
-      controller: scrollCtrl,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       itemCount: filtered.length,
       itemBuilder: (_, idx) {
         final fk = filtered[idx];
         return Card(
+          margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
             leading: const Icon(Icons.link),
             title: Text(
@@ -327,8 +314,8 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
       child: InteractiveViewer(
         constrained: false,
         boundaryMargin: const EdgeInsets.all(80),
-        minScale: 0.4,
-        maxScale: 2.2,
+        minScale: 0.1,
+        maxScale: 2.5,
         child: SizedBox(
           width: canvasWidth,
           height: canvasHeight,
