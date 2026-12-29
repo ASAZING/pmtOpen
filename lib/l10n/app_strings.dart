@@ -35,6 +35,38 @@ class AppStrings {
   // Connect screen tabs & headers
   String get tabTeleport => 'Teleport (--tunnel)';
   String get tabDirect => isEs ? 'Conexión directa' : 'Direct connection';
+  String get tabSaved => isEs ? 'Guardadas' : 'Saved';
+
+  // Saved connections
+  String savedConnectionsCount(int count) =>
+      isEs ? 'Guardadas ($count)' : 'Saved ($count)';
+  String get noSavedConnectionsTitle =>
+      isEs ? 'No hay conexiones guardadas' : 'No saved connections yet';
+  String get noSavedConnectionsBody => isEs
+      ? 'Guarda una configuración desde Teleport o Conexión directa para conectarte con un toque.'
+      : 'Save a configuration from Teleport or Direct connection to connect with one tap.';
+  String get saveConfigBtn => isEs ? 'Guardar' : 'Save';
+  String get saveConnectionTitle =>
+      isEs ? 'Guardar configuración' : 'Save configuration';
+  String get connectionNameLabel =>
+      isEs ? 'Nombre de la conexión' : 'Connection name';
+  String get connectionSavedMsg =>
+      isEs ? 'Configuración guardada' : 'Configuration saved';
+  String get deleteConnectionTitle =>
+      isEs ? 'Eliminar configuración' : 'Delete configuration';
+  String deleteConnectionBody(String name) => isEs
+      ? '¿Eliminar "$name" de las conexiones guardadas?'
+      : 'Remove "$name" from saved connections?';
+  String get deleteBtn => isEs ? 'Eliminar' : 'Delete';
+  String get loadInFormTooltip =>
+      isEs ? 'Cargar en formulario' : 'Load into form';
+  String get teleportSessionRequiredError => isEs
+      ? 'Inicia sesión en Teleport primero para usar esta conexión guardada.'
+      : 'Sign in to Teleport first to use this saved connection.';
+  String get savePasswordLabel =>
+      isEs ? 'Guardar contraseña en el dispositivo' : 'Save password on device';
+  String get enterPasswordTitle =>
+      isEs ? 'Ingresar contraseña' : 'Enter password';
 
   // Teleport login
   String get teleportLoginTitle =>
@@ -128,6 +160,13 @@ class AppStrings {
   String get switchToCardsTooltip =>
       isEs ? 'Cambiar a vista tarjetas' : 'Switch to card view';
   String get disconnectTooltip => isEs ? 'Desconectar' : 'Disconnect';
+  String get reconnectTooltip =>
+      isEs ? 'Reconectar sesión' : 'Reconnect session';
+  String get reconnectedMsg =>
+      isEs ? 'Conexión restablecida' : 'Connection restored';
+  String get noConnectionToReconnect => isEs
+      ? 'No hay una conexión previa para reconectar.'
+      : 'No previous connection to reconnect.';
   String get insertBtn => isEs ? 'Insertar' : 'Insert';
   String get navTables => isEs ? 'Tablas' : 'Tables';
   String get navSql => 'SQL';
@@ -195,12 +234,74 @@ class AppStrings {
 
   // SQL Console
   String get sqlInputLabel => isEs
-      ? 'Consulta SQL (SELECT / INSERT / UPDATE)'
-      : 'SQL Query (SELECT / INSERT / UPDATE)';
+      ? 'Editor SQL'
+      : 'SQL Editor';
+  String get sqlHintComplex => isEs
+      ? 'Escribe tu consulta SQL aquí...\nEj: SELECT u.id, COUNT(*) FROM users u GROUP BY u.id;'
+      : 'Write your SQL query here...\nEx: SELECT u.id, COUNT(*) FROM users u GROUP BY u.id;';
   String get runSqlBtn => isEs ? 'Ejecutar SQL' : 'Run SQL';
+  String get clearSqlTooltip => isEs ? 'Limpiar SQL' : 'Clear SQL';
+  String get sqlSuggestionsLabel =>
+      isEs ? 'Sugerencias' : 'Suggestions';
   String get sqlResultsPlaceholder => isEs
       ? 'Los resultados aparecerán aquí.'
       : 'Results will appear here.';
+  String get formatSqlTooltip => isEs ? 'Formatear SQL' : 'Format SQL';
+  String get sqlHistoryTooltip =>
+      isEs ? 'Historial y favoritas' : 'History & favorites';
+  String get sqlHistoryTitle =>
+      isEs ? 'Historial de SQL' : 'SQL History';
+  String get favoritesOnlyLabel =>
+      isEs ? 'Solo favoritas' : 'Favorites only';
+  String get noSqlHistory => isEs
+      ? 'Aún no hay consultas en el historial.'
+      : 'No queries in history yet.';
+  String get clearHistoryBtn =>
+      isEs ? 'Limpiar historial' : 'Clear history';
+  String get favoriteTooltip => isEs ? 'Favorita' : 'Favorite';
+  String get dangerousSqlTitle =>
+      isEs ? 'Confirmar consulta SQL' : 'Confirm SQL query';
+  String get dangerousSqlBody => isEs
+      ? 'Esta consulta puede modificar o eliminar datos/estructura de forma irreversible. ¿Deseas ejecutarla?'
+      : 'This query may irreversibly modify or delete data/schema. Do you want to run it?';
+  String get runAnywayBtn => isEs ? 'Ejecutar' : 'Run anyway';
+
+  // Schema, Cell viewer, Export, Delete row
+  String get schemaTooltip =>
+      isEs ? 'Estructura de tabla' : 'Table schema';
+  String schemaTitle(String tableName) =>
+      isEs ? 'Estructura · $tableName' : 'Schema · $tableName';
+  String get exportTooltip => isEs ? 'Exportar datos' : 'Export data';
+  String get exportCsvLabel => isEs ? 'Exportar CSV' : 'Export CSV';
+  String get exportJsonLabel => isEs ? 'Exportar JSON' : 'Export JSON';
+  String get copiedToClipboardMsg =>
+      isEs ? 'Copiado al portapapeles' : 'Copied to clipboard';
+  String get copyBtn => isEs ? 'Copiar' : 'Copy';
+  String get cellDetailTitle => isEs ? 'Detalle de celda' : 'Cell detail';
+  String get deleteRowBtn => isEs ? 'Eliminar fila' : 'Delete row';
+  String get deleteRowConfirmTitle =>
+      isEs ? 'Eliminar registro' : 'Delete record';
+  String get deleteRowConfirmBody => isEs
+      ? '¿Estás seguro de eliminar este registro de la tabla?'
+      : 'Are you sure you want to delete this record from the table?';
+  String deleteCompleted(int affected) => isEs
+      ? 'DELETE completado ($affected fila/s)'
+      : 'DELETE completed ($affected row/s)';
+
+  // Full DB Schema & Relations visualizer
+  String get fullSchemaTooltip =>
+      isEs ? 'Esquema completo de BD' : 'Full DB schema';
+  String get fullSchemaTitle =>
+      isEs ? 'Esquema y Relaciones' : 'Schema & Relations';
+  String get schemaTabTables => isEs ? 'Tablas' : 'Tables';
+  String get schemaTabRelations => isEs ? 'Relaciones' : 'Relations';
+  String get schemaTabDiagram => isEs ? 'Diagrama' : 'Diagram';
+  String get noForeignKeysFound => isEs
+      ? 'No se encontraron llaves foráneas (FK) en esta base de datos.'
+      : 'No foreign keys (FK) found in this database.';
+  String tablesAndRelationsSummary(int tables, int relations) => isEs
+      ? '$tables tablas · $relations relaciones'
+      : '$tables tables · $relations relations';
 
   // Row editor
   String get valuePlaceholder => isEs ? 'Valor' : 'Value';

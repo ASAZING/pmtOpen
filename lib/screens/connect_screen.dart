@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
 import '../state/app_state.dart';
+import '../widgets/saved_connections_sheet.dart';
 
 /// Connection screen supporting Teleport login (password + TOTP) and direct DB connections.
 class ConnectScreen extends StatefulWidget {
@@ -259,7 +260,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     try {
       await context.read<AppState>().connectDirect(config);
     } catch (e) {
-      debugPrint('OpenPSG Teleport login error: $e');
+      debugPrint('OpenPSG Direct connect error: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -268,6 +269,169 @@ class _ConnectScreenState extends State<ConnectScreen> {
         ),
       );
     }
+  }
+
+  Future<void> _promptAndSaveConnection(SavedConnection draft) async {
+    final s = context.read<AppState>().strings;
+    final nameCtrl = TextEditingController(text: draft.name);
+    var savePassword = draft.password.isNotEmpty;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(s.saveConnectionTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: s.connectionNameLabel,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              if (draft.type != SavedConnectionType.teleportDb) ...[
+                const SizedBox(height: 8),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(
+                    s.savePasswordLabel,
+                    style: Theme.of(ctx).textTheme.bodyMedium,
+                  ),
+                  value: savePassword,
+                  onChanged: (v) => setDialogState(() => savePassword = v),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(s.saveConfigBtn),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final finalName = nameCtrl.text.trim();
+    nameCtrl.dispose();
+    if (confirmed != true || finalName.isEmpty || !mounted) return;
+
+    await context.read<AppState>().saveConnection(
+          draft.copyWith(
+            name: finalName,
+            password: savePassword ? draft.password : '',
+          ),
+        );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(s.connectionSavedMsg)),
+    );
+  }
+
+  void _saveDirectDraft() {
+    final port = int.tryParse(_portCtrl.text.trim()) ?? _directEngine.defaultPort;
+    final host = _hostCtrl.text.trim();
+    final db = _dbCtrl.text.trim();
+    final defaultName = db.isNotEmpty ? '$db ($host)' : host;
+    _promptAndSaveConnection(
+      SavedConnection(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        name: defaultName.isNotEmpty ? defaultName : 'Direct DB',
+        type: SavedConnectionType.direct,
+        engine: _directEngine,
+        host: host,
+        port: port,
+        database: db,
+        username: _userCtrl.text.trim(),
+        password: _passCtrl.text,
+        useSsl: _useSsl,
+      ),
+    );
+  }
+
+  void _saveTeleportDbDraft() {
+    final service = _tpDbServiceCtrl.text.trim();
+    final db = _tpDbNameCtrl.text.trim();
+    final defaultName = db.isNotEmpty ? '$service / $db' : service;
+    _promptAndSaveConnection(
+      SavedConnection(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        name: defaultName.isNotEmpty ? defaultName : 'Teleport DB',
+        type: SavedConnectionType.teleportDb,
+        engine: _tpDbEngine,
+        host: '127.0.0.1',
+        port: _tpDbEngine.defaultPort,
+        database: db,
+        username: _tpDbUserCtrl.text.trim(),
+        teleportDbName: service,
+      ),
+    );
+  }
+
+  void _saveTeleportSshDraft() {
+    final remotePort =
+        int.tryParse(_remotePortCtrl.text.trim()) ?? _sshDbEngine.defaultPort;
+    final db = _sshDbNameCtrl.text.trim();
+    final node = _sshNodeCtrl.text.trim();
+    final defaultName = db.isNotEmpty ? '$db @ $node' : node;
+    _promptAndSaveConnection(
+      SavedConnection(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        name: defaultName.isNotEmpty ? defaultName : 'Teleport SSH',
+        type: SavedConnectionType.teleportSsh,
+        engine: _sshDbEngine,
+        host: _remoteHostCtrl.text.trim(),
+        port: remotePort,
+        database: db,
+        username: _sshDbUserCtrl.text.trim(),
+        password: _sshDbPassCtrl.text,
+        useSsl: _sshUseSsl,
+        sshUser: _sshUserCtrl.text.trim(),
+        sshNode: node,
+      ),
+    );
+  }
+
+  void _loadSavedIntoForm(SavedConnection conn) {
+    setState(() {
+      switch (conn.type) {
+        case SavedConnectionType.direct:
+          _mainTab = 1;
+          _directEngine = conn.engine;
+          _hostCtrl.text = conn.host;
+          _portCtrl.text = conn.port.toString();
+          _dbCtrl.text = conn.database;
+          _userCtrl.text = conn.username;
+          _passCtrl.text = conn.password;
+          _useSsl = conn.useSsl;
+        case SavedConnectionType.teleportDb:
+          _mainTab = 0;
+          _teleportMode = 0;
+          _tpDbEngine = conn.engine;
+          _tpDbServiceCtrl.text = conn.teleportDbName ?? '';
+          _tpDbUserCtrl.text = conn.username;
+          _tpDbNameCtrl.text = conn.database;
+        case SavedConnectionType.teleportSsh:
+          _mainTab = 0;
+          _teleportMode = 1;
+          _sshUserCtrl.text = conn.sshUser ?? '';
+          _sshNodeCtrl.text = conn.sshNode ?? '';
+          _remoteHostCtrl.text = conn.host;
+          _remotePortCtrl.text = conn.port.toString();
+          _sshDbEngine = conn.engine;
+          _sshDbNameCtrl.text = conn.database;
+          _sshDbUserCtrl.text = conn.username;
+          _sshDbPassCtrl.text = conn.password;
+          _sshUseSsl = conn.useSsl;
+      }
+    });
   }
 
   @override
@@ -279,6 +443,23 @@ class _ConnectScreenState extends State<ConnectScreen> {
       appBar: AppBar(
         title: const Text('pmtOpen'),
         actions: [
+          TextButton.icon(
+            onPressed: state.isLoading
+                ? null
+                : () {
+                    HapticFeedback.selectionClick();
+                    SavedConnectionsSheet.show(
+                      context,
+                      onLoadIntoForm: _loadSavedIntoForm,
+                    );
+                  },
+            icon: const Icon(Icons.bookmarks_outlined, size: 18),
+            label: Text(
+              state.savedConnections.isEmpty
+                  ? s.tabSaved
+                  : s.savedConnectionsCount(state.savedConnections.length),
+            ),
+          ),
           TextButton.icon(
             onPressed: () {
               HapticFeedback.selectionClick();
@@ -575,16 +756,32 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: state.isLoading ? null : _connectManualTeleportDb,
-                      icon: state.isLoading
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.vpn_key),
-                      label: Text(s.connectWithTeleport),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed:
+                                state.isLoading ? null : _connectManualTeleportDb,
+                            icon: state.isLoading
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.vpn_key),
+                            label: Text(s.connectWithTeleport),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed:
+                              state.isLoading ? null : _saveTeleportDbDraft,
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                          label: Text(s.saveConfigBtn),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -714,16 +911,32 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       onChanged: (v) => setState(() => _sshUseSsl = v),
                     ),
                     const SizedBox(height: 8),
-                    FilledButton.icon(
-                      onPressed: state.isLoading ? null : _connectSshTunnel,
-                      icon: state.isLoading
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.lan),
-                      label: Text(s.openSshAndConnect),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            onPressed:
+                                state.isLoading ? null : _connectSshTunnel,
+                            icon: state.isLoading
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.lan),
+                            label: Text(s.openSshAndConnect),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed:
+                              state.isLoading ? null : _saveTeleportSshDraft,
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                          label: Text(s.saveConfigBtn),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -862,16 +1075,30 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   onChanged: (v) => setState(() => _useSsl = v),
                 ),
                 const SizedBox(height: 8),
-                FilledButton.icon(
-                  onPressed: state.isLoading ? null : _connectDirect,
-                  icon: state.isLoading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.bolt),
-                  label: Text(s.connectBtn),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: state.isLoading ? null : _connectDirect,
+                        icon: state.isLoading
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.bolt),
+                        label: Text(s.connectBtn),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: state.isLoading ? null : _saveDirectDraft,
+                      icon: const Icon(Icons.bookmark_add_outlined),
+                      label: Text(s.saveConfigBtn),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
