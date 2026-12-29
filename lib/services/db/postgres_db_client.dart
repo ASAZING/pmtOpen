@@ -113,6 +113,44 @@ class PostgresDbClient implements DbClient {
   }
 
   @override
+  Future<List<ForeignKeyInfo>> listForeignKeys() async {
+    final res = await _activeConn.execute('''
+      SELECT
+        tc.constraint_name,
+        tc.table_schema AS from_schema,
+        tc.table_name AS from_table,
+        kcu.column_name AS from_column,
+        ccu.table_schema AS to_schema,
+        ccu.table_name AS to_table,
+        ccu.column_name AS to_column
+      FROM information_schema.table_constraints AS tc
+      JOIN information_schema.key_column_usage AS kcu
+        ON tc.constraint_name = kcu.constraint_name
+        AND tc.table_schema = kcu.table_schema
+      JOIN information_schema.constraint_column_usage AS ccu
+        ON ccu.constraint_name = tc.constraint_name
+        AND ccu.table_schema = tc.table_schema
+      WHERE tc.constraint_type = 'FOREIGN KEY'
+        AND tc.table_schema NOT IN ('pg_catalog', 'information_schema')
+      ORDER BY tc.table_schema, tc.table_name, kcu.column_name
+    ''');
+
+    return res
+        .map(
+          (row) => ForeignKeyInfo(
+            constraintName: row[0]?.toString() ?? '',
+            fromSchema: row[1]?.toString() ?? '',
+            fromTable: row[2]?.toString() ?? '',
+            fromColumn: row[3]?.toString() ?? '',
+            toSchema: row[4]?.toString() ?? '',
+            toTable: row[5]?.toString() ?? '',
+            toColumn: row[6]?.toString() ?? '',
+          ),
+        )
+        .toList();
+  }
+
+  @override
   Future<QueryResult> readTable(
     TableInfo table, {
     int limit = 100,
@@ -189,6 +227,35 @@ class PostgresDbClient implements DbClient {
 
     final sql =
         'UPDATE ${_qualifiedTable(table)} SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')}';
+    final res = await _activeConn.execute(pg.Sql.named(sql), parameters: params);
+    return res.affectedRows;
+  }
+
+  @override
+  Future<int> deleteRow(
+    TableInfo table,
+    Map<String, dynamic> primaryKeys,
+  ) async {
+    if (primaryKeys.isEmpty) {
+      throw ArgumentError('Primary keys must not be empty');
+    }
+
+    final params = <String, dynamic>{};
+    var idx = 0;
+    final whereClauses = <String>[];
+    for (final entry in primaryKeys.entries) {
+      if (entry.value == null) {
+        whereClauses.add('${_quoteIdent(entry.key)} IS NULL');
+      } else {
+        final key = 'p$idx';
+        idx++;
+        params[key] = entry.value;
+        whereClauses.add('${_quoteIdent(entry.key)} = @$key');
+      }
+    }
+
+    final sql =
+        'DELETE FROM ${_qualifiedTable(table)} WHERE ${whereClauses.join(' AND ')}';
     final res = await _activeConn.execute(pg.Sql.named(sql), parameters: params);
     return res.affectedRows;
   }

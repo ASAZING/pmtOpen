@@ -103,6 +103,37 @@ class MysqlDbClient implements DbClient {
   }
 
   @override
+  Future<List<ForeignKeyInfo>> listForeignKeys() async {
+    final res = await _activeConn.execute('''
+      SELECT
+        CONSTRAINT_NAME,
+        TABLE_SCHEMA,
+        TABLE_NAME,
+        COLUMN_NAME,
+        REFERENCED_TABLE_SCHEMA,
+        REFERENCED_TABLE_NAME,
+        REFERENCED_COLUMN_NAME
+      FROM information_schema.KEY_COLUMN_USAGE
+      WHERE TABLE_SCHEMA = DATABASE()
+        AND REFERENCED_TABLE_NAME IS NOT NULL
+      ORDER BY TABLE_NAME, COLUMN_NAME
+    ''');
+
+    return res.rows.map((row) {
+      final assoc = row.assoc();
+      return ForeignKeyInfo(
+        constraintName: assoc['CONSTRAINT_NAME'] ?? '',
+        fromSchema: assoc['TABLE_SCHEMA'] ?? '',
+        fromTable: assoc['TABLE_NAME'] ?? '',
+        fromColumn: assoc['COLUMN_NAME'] ?? '',
+        toSchema: assoc['REFERENCED_TABLE_SCHEMA'] ?? '',
+        toTable: assoc['REFERENCED_TABLE_NAME'] ?? '',
+        toColumn: assoc['REFERENCED_COLUMN_NAME'] ?? '',
+      );
+    }).toList();
+  }
+
+  @override
   Future<QueryResult> readTable(
     TableInfo table, {
     int limit = 100,
@@ -176,6 +207,35 @@ class MysqlDbClient implements DbClient {
 
     final sql =
         'UPDATE ${_qualifiedTable(table)} SET ${setClauses.join(', ')} WHERE ${whereClauses.join(' AND ')}';
+    final res = await _activeConn.execute(sql, params);
+    return res.affectedRows.toInt();
+  }
+
+  @override
+  Future<int> deleteRow(
+    TableInfo table,
+    Map<String, dynamic> primaryKeys,
+  ) async {
+    if (primaryKeys.isEmpty) {
+      throw ArgumentError('Primary keys must not be empty');
+    }
+
+    final params = <String, dynamic>{};
+    var idx = 0;
+    final whereClauses = <String>[];
+    for (final entry in primaryKeys.entries) {
+      if (entry.value == null) {
+        whereClauses.add('${_quoteIdent(entry.key)} IS NULL');
+      } else {
+        final key = 'p$idx';
+        idx++;
+        params[key] = entry.value;
+        whereClauses.add('${_quoteIdent(entry.key)} = :$key');
+      }
+    }
+
+    final sql =
+        'DELETE FROM ${_qualifiedTable(table)} WHERE ${whereClauses.join(' AND ')}';
     final res = await _activeConn.execute(sql, params);
     return res.affectedRows.toInt();
   }

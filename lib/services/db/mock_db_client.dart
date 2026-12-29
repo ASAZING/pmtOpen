@@ -78,6 +78,21 @@ class MockDbClient implements DbClient {
       _schemas[table.qualifiedName] ?? const [];
 
   @override
+  Future<List<ForeignKeyInfo>> listForeignKeys() async {
+    return const [
+      ForeignKeyInfo(
+        constraintName: 'fk_orders_user_id',
+        fromSchema: 'public',
+        fromTable: 'orders',
+        fromColumn: 'user_id',
+        toSchema: 'public',
+        toTable: 'users',
+        toColumn: 'id',
+      ),
+    ];
+  }
+
+  @override
   Future<QueryResult> readTable(
     TableInfo table, {
     int limit = 100,
@@ -145,6 +160,19 @@ class MockDbClient implements DbClient {
       }
     }
     return 0;
+  }
+
+  @override
+  Future<int> deleteRow(
+    TableInfo table,
+    Map<String, dynamic> primaryKeys,
+  ) async {
+    final list = _data[table.qualifiedName] ?? [];
+    final before = list.length;
+    list.removeWhere(
+      (row) => primaryKeys.entries.every((pk) => row[pk.key] == pk.value),
+    );
+    return before - list.length;
   }
 
   @override

@@ -45,6 +45,140 @@ class DbConnectionConfig {
   bool get isTeleport => teleportDbName != null;
 }
 
+/// Type of saved database connection profile.
+enum SavedConnectionType {
+  direct,
+  teleportDb,
+  teleportSsh;
+
+  static SavedConnectionType fromName(String? raw) {
+    return SavedConnectionType.values.firstWhere(
+      (e) => e.name == raw,
+      orElse: () => SavedConnectionType.direct,
+    );
+  }
+}
+
+/// A persisted database connection profile for quick selection and reconnect.
+class SavedConnection {
+  final String id;
+  final String name;
+  final SavedConnectionType type;
+  final DbEngine engine;
+  final String host;
+  final int port;
+  final String database;
+  final String username;
+  final String password;
+  final bool useSsl;
+  final String? teleportDbName;
+  final String? sshUser;
+  final String? sshNode;
+  final DateTime? lastUsedAt;
+
+  const SavedConnection({
+    required this.id,
+    required this.name,
+    required this.type,
+    required this.engine,
+    required this.host,
+    required this.port,
+    required this.database,
+    required this.username,
+    this.password = '',
+    this.useSsl = false,
+    this.teleportDbName,
+    this.sshUser,
+    this.sshNode,
+    this.lastUsedAt,
+  });
+
+  SavedConnection copyWith({
+    String? id,
+    String? name,
+    SavedConnectionType? type,
+    DbEngine? engine,
+    String? host,
+    int? port,
+    String? database,
+    String? username,
+    String? password,
+    bool? useSsl,
+    String? teleportDbName,
+    String? sshUser,
+    String? sshNode,
+    DateTime? lastUsedAt,
+  }) {
+    return SavedConnection(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      type: type ?? this.type,
+      engine: engine ?? this.engine,
+      host: host ?? this.host,
+      port: port ?? this.port,
+      database: database ?? this.database,
+      username: username ?? this.username,
+      password: password ?? this.password,
+      useSsl: useSsl ?? this.useSsl,
+      teleportDbName: teleportDbName ?? this.teleportDbName,
+      sshUser: sshUser ?? this.sshUser,
+      sshNode: sshNode ?? this.sshNode,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'type': type.name,
+        'engine': engine.name,
+        'host': host,
+        'port': port,
+        'database': database,
+        'username': username,
+        'password': password,
+        'useSsl': useSsl,
+        if (teleportDbName != null) 'teleportDbName': teleportDbName,
+        if (sshUser != null) 'sshUser': sshUser,
+        if (sshNode != null) 'sshNode': sshNode,
+        if (lastUsedAt != null) 'lastUsedAt': lastUsedAt!.toIso8601String(),
+      };
+
+  factory SavedConnection.fromJson(Map<String, dynamic> json) {
+    final engineName = json['engine']?.toString() ?? 'postgres';
+    final engine = engineName == 'mysql' ? DbEngine.mysql : DbEngine.postgres;
+    return SavedConnection(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      type: SavedConnectionType.fromName(json['type']?.toString()),
+      engine: engine,
+      host: json['host']?.toString() ?? '',
+      port: (json['port'] as num?)?.toInt() ?? engine.defaultPort,
+      database: json['database']?.toString() ?? '',
+      username: json['username']?.toString() ?? '',
+      password: json['password']?.toString() ?? '',
+      useSsl: json['useSsl'] == true,
+      teleportDbName: json['teleportDbName']?.toString(),
+      sshUser: json['sshUser']?.toString(),
+      sshNode: json['sshNode']?.toString(),
+      lastUsedAt: json['lastUsedAt'] != null
+          ? DateTime.tryParse(json['lastUsedAt'].toString())
+          : null,
+    );
+  }
+
+  String get subtitle {
+    switch (type) {
+      case SavedConnectionType.direct:
+        return '${engine.displayName} · $host:$port/$database';
+      case SavedConnectionType.teleportDb:
+        return 'Teleport DB · ${teleportDbName ?? ''} ($database)';
+      case SavedConnectionType.teleportSsh:
+        return 'Teleport SSH · ${sshUser ?? ''}@${sshNode ?? ''} → $host:$port/$database';
+    }
+  }
+}
+
 /// Active Teleport authentication session.
 class TeleportSession {
   final String proxy;
@@ -174,4 +308,72 @@ class QueryResult {
     this.affectedRows,
     this.executionMs = 0,
   });
+}
+
+/// An executed SQL query stored in local history or marked as favorite.
+class SqlHistoryItem {
+  final String sql;
+  final DateTime executedAt;
+  final bool isFavorite;
+
+  const SqlHistoryItem({
+    required this.sql,
+    required this.executedAt,
+    this.isFavorite = false,
+  });
+
+  SqlHistoryItem copyWith({
+    String? sql,
+    DateTime? executedAt,
+    bool? isFavorite,
+  }) {
+    return SqlHistoryItem(
+      sql: sql ?? this.sql,
+      executedAt: executedAt ?? this.executedAt,
+      isFavorite: isFavorite ?? this.isFavorite,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'sql': sql,
+        'executedAt': executedAt.toIso8601String(),
+        'isFavorite': isFavorite,
+      };
+
+  factory SqlHistoryItem.fromJson(Map<String, dynamic> json) {
+    return SqlHistoryItem(
+      sql: json['sql']?.toString() ?? '',
+      executedAt: json['executedAt'] != null
+          ? (DateTime.tryParse(json['executedAt'].toString()) ?? DateTime.now())
+          : DateTime.now(),
+      isFavorite: json['isFavorite'] == true,
+    );
+  }
+}
+
+/// Foreign key relationship between two database tables/columns.
+class ForeignKeyInfo {
+  final String constraintName;
+  final String fromSchema;
+  final String fromTable;
+  final String fromColumn;
+  final String toSchema;
+  final String toTable;
+  final String toColumn;
+
+  const ForeignKeyInfo({
+    required this.constraintName,
+    required this.fromSchema,
+    required this.fromTable,
+    required this.fromColumn,
+    required this.toSchema,
+    required this.toTable,
+    required this.toColumn,
+  });
+
+  String get qualifiedFromTable =>
+      fromSchema.isEmpty ? fromTable : '$fromSchema.$fromTable';
+
+  String get qualifiedToTable =>
+      toSchema.isEmpty ? toTable : '$toSchema.$toTable';
 }

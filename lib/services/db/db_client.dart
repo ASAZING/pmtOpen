@@ -11,6 +11,7 @@ abstract class DbClient {
 
   Future<List<TableInfo>> listTables();
   Future<List<ColumnInfo>> describeTable(TableInfo table);
+  Future<List<ForeignKeyInfo>> listForeignKeys();
 
   Future<QueryResult> readTable(
     TableInfo table, {
@@ -25,6 +26,11 @@ abstract class DbClient {
   Future<int> updateRow(
     TableInfo table,
     Map<String, dynamic> values,
+    Map<String, dynamic> primaryKeys,
+  );
+
+  Future<int> deleteRow(
+    TableInfo table,
     Map<String, dynamic> primaryKeys,
   );
 
