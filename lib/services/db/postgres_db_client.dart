@@ -36,7 +36,11 @@ class PostgresDbClient implements DbClient {
         password: config.password.isEmpty ? null : config.password,
       ),
       settings: pg.ConnectionSettings(
-        sslMode: config.useSsl ? pg.SslMode.require : pg.SslMode.disable,
+        sslMode: switch (config.effectiveSslMode) {
+          DbSslMode.disable => pg.SslMode.disable,
+          DbSslMode.require => pg.SslMode.require,
+          DbSslMode.verifyFull => pg.SslMode.verifyFull,
+        },
         connectTimeout: const Duration(seconds: 15),
         queryTimeout: const Duration(seconds: 30),
       ),

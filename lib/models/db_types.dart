@@ -20,6 +20,22 @@ enum DbEngine {
   }
 }
 
+/// TLS/SSL verification mode for database connections.
+enum DbSslMode {
+  disable,
+  require,
+  verifyFull;
+
+  static DbSslMode fromName(String? raw, {bool fallbackUseSsl = false}) {
+    if (raw != null) {
+      for (final mode in DbSslMode.values) {
+        if (mode.name == raw) return mode;
+      }
+    }
+    return fallbackUseSsl ? DbSslMode.require : DbSslMode.disable;
+  }
+}
+
 /// Connection parameters for a direct or Teleport-tunneled database.
 class DbConnectionConfig {
   final DbEngine engine;
@@ -29,6 +45,7 @@ class DbConnectionConfig {
   final String username;
   final String password;
   final bool useSsl;
+  final DbSslMode? sslMode;
   final String? teleportDbName;
 
   const DbConnectionConfig({
@@ -39,8 +56,14 @@ class DbConnectionConfig {
     required this.username,
     this.password = '',
     this.useSsl = false,
+    this.sslMode,
     this.teleportDbName,
   });
+
+  DbSslMode get effectiveSslMode =>
+      sslMode ?? (useSsl ? DbSslMode.require : DbSslMode.disable);
+
+  bool get isSslEnabled => effectiveSslMode != DbSslMode.disable;
 
   bool get isTeleport => teleportDbName != null;
 }
@@ -71,6 +94,7 @@ class SavedConnection {
   final String username;
   final String password;
   final bool useSsl;
+  final DbSslMode? sslMode;
   final String? teleportDbName;
   final String? sshUser;
   final String? sshNode;
@@ -87,11 +111,17 @@ class SavedConnection {
     required this.username,
     this.password = '',
     this.useSsl = false,
+    this.sslMode,
     this.teleportDbName,
     this.sshUser,
     this.sshNode,
     this.lastUsedAt,
   });
+
+  DbSslMode get effectiveSslMode =>
+      sslMode ?? (useSsl ? DbSslMode.require : DbSslMode.disable);
+
+  bool get isSslEnabled => effectiveSslMode != DbSslMode.disable;
 
   SavedConnection copyWith({
     String? id,
@@ -104,11 +134,15 @@ class SavedConnection {
     String? username,
     String? password,
     bool? useSsl,
+    DbSslMode? sslMode,
     String? teleportDbName,
     String? sshUser,
     String? sshNode,
     DateTime? lastUsedAt,
   }) {
+    final nextSslMode = sslMode ?? this.sslMode;
+    final nextUseSsl = useSsl ??
+        (sslMode != null ? sslMode != DbSslMode.disable : this.useSsl);
     return SavedConnection(
       id: id ?? this.id,
       name: name ?? this.name,
@@ -119,7 +153,8 @@ class SavedConnection {
       database: database ?? this.database,
       username: username ?? this.username,
       password: password ?? this.password,
-      useSsl: useSsl ?? this.useSsl,
+      useSsl: nextUseSsl,
+      sslMode: nextSslMode,
       teleportDbName: teleportDbName ?? this.teleportDbName,
       sshUser: sshUser ?? this.sshUser,
       sshNode: sshNode ?? this.sshNode,
@@ -127,6 +162,8 @@ class SavedConnection {
     );
   }
 
+  /// Serializes connection metadata without plaintext passwords.
+  /// Passwords are stored separately via [SecretStore] (Android Keystore).
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -136,8 +173,8 @@ class SavedConnection {
         'port': port,
         'database': database,
         'username': username,
-        'password': password,
-        'useSsl': useSsl,
+        'useSsl': isSslEnabled,
+        'sslMode': effectiveSslMode.name,
         if (teleportDbName != null) 'teleportDbName': teleportDbName,
         if (sshUser != null) 'sshUser': sshUser,
         if (sshNode != null) 'sshNode': sshNode,
@@ -147,6 +184,11 @@ class SavedConnection {
   factory SavedConnection.fromJson(Map<String, dynamic> json) {
     final engineName = json['engine']?.toString() ?? 'postgres';
     final engine = engineName == 'mysql' ? DbEngine.mysql : DbEngine.postgres;
+    final legacyUseSsl = json['useSsl'] == true;
+    final parsedSslMode = DbSslMode.fromName(
+      json['sslMode']?.toString(),
+      fallbackUseSsl: legacyUseSsl,
+    );
     return SavedConnection(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
@@ -157,7 +199,8 @@ class SavedConnection {
       database: json['database']?.toString() ?? '',
       username: json['username']?.toString() ?? '',
       password: json['password']?.toString() ?? '',
-      useSsl: json['useSsl'] == true,
+      useSsl: parsedSslMode != DbSslMode.disable,
+      sslMode: parsedSslMode,
       teleportDbName: json['teleportDbName']?.toString(),
       sshUser: json['sshUser']?.toString(),
       sshNode: json['sshNode']?.toString(),

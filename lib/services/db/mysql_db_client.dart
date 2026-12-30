@@ -33,7 +33,7 @@ class MysqlDbClient implements DbClient {
       userName: config.username,
       password: config.password,
       databaseName: config.database,
-      secure: config.useSsl,
+      secure: config.isSslEnabled,
     );
     await conn.connect(timeoutMs: 15000);
     _conn = conn;

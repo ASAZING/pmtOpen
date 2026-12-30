@@ -8,12 +8,14 @@ import '../models/db_types.dart';
 import '../services/db/db_client.dart';
 import '../services/db/mock_db_client.dart';
 import '../services/keepalive/tunnel_keepalive.dart';
+import '../services/security/secret_store.dart';
 import '../services/teleport/teleport_bridge.dart';
 
 /// Central application state for Teleport sessions, tunnels, and active DB explorer.
 class AppState extends ChangeNotifier {
   final TeleportBridge teleportBridge;
   final DbClient Function(DbConnectionConfig) dbClientFactory;
+  final SecretStore secretStore;
 
   static const _prefLocaleKey = 'app_locale';
   static const _prefProxyKey = 'last_teleport_proxy';
@@ -65,8 +67,12 @@ class AppState extends ChangeNotifier {
   AppState({
     TeleportBridge? teleportBridge,
     DbClient Function(DbConnectionConfig)? dbClientFactory,
+    SecretStore? secretStore,
   })  : teleportBridge = teleportBridge ?? TeleportBridge.create(),
-        dbClientFactory = dbClientFactory ?? DbClient.create;
+        dbClientFactory = dbClientFactory ?? DbClient.create,
+        secretStore = secretStore ?? SecretStore.create();
+
+  String _passwordSecretKey(String connectionId) => 'conn_pwd_$connectionId';
 
   bool get isConnectedToDb => _dbClient != null;
   bool get canReconnect => _lastConnectAction != null;
@@ -91,10 +97,44 @@ class AppState extends ChangeNotifier {
     if (rawSaved != null && rawSaved.isNotEmpty) {
       try {
         final decoded = jsonDecode(rawSaved) as List<dynamic>;
-        savedConnections = decoded
+        final parsed = decoded
             .whereType<Map<String, dynamic>>()
             .map(SavedConnection.fromJson)
             .toList();
+
+        var migratedLegacyPasswords = false;
+        final hydrated = <SavedConnection>[];
+        for (final conn in parsed) {
+          if (conn.password.isNotEmpty) {
+            // Migrate legacy plaintext password from SharedPreferences into
+            // encrypted SecretStore and strip it on re-persistence.
+            try {
+              await secretStore.write(
+                _passwordSecretKey(conn.id),
+                conn.password,
+              );
+              migratedLegacyPasswords = true;
+            } catch (e) {
+              debugPrint('OpenPSG secret migration warning: $e');
+            }
+            hydrated.add(conn);
+          } else {
+            String? storedPassword;
+            try {
+              storedPassword = await secretStore.read(
+                _passwordSecretKey(conn.id),
+              );
+            } catch (e) {
+              debugPrint('OpenPSG secret read warning: $e');
+            }
+            hydrated.add(conn.copyWith(password: storedPassword ?? ''));
+          }
+        }
+
+        savedConnections = hydrated;
+        if (migratedLegacyPasswords) {
+          await _persistSavedConnections();
+        }
       } catch (e) {
         debugPrint('OpenPSG savedConnections parse error: $e');
       }
@@ -348,12 +388,26 @@ class AppState extends ChangeNotifier {
     }
     savedConnections = updated;
     notifyListeners();
+    try {
+      if (conn.password.isNotEmpty) {
+        await secretStore.write(_passwordSecretKey(conn.id), conn.password);
+      } else {
+        await secretStore.delete(_passwordSecretKey(conn.id));
+      }
+    } catch (e) {
+      debugPrint('OpenPSG secret write warning: $e');
+    }
     await _persistSavedConnections();
   }
 
   Future<void> deleteSavedConnection(String id) async {
     savedConnections = savedConnections.where((c) => c.id != id).toList();
     notifyListeners();
+    try {
+      await secretStore.delete(_passwordSecretKey(id));
+    } catch (e) {
+      debugPrint('OpenPSG secret delete warning: $e');
+    }
     await _persistSavedConnections();
   }
 
@@ -372,7 +426,8 @@ class AppState extends ChangeNotifier {
             database: conn.database,
             username: conn.username,
             password: effectivePassword,
-            useSsl: conn.useSsl,
+            useSsl: conn.isSslEnabled,
+            sslMode: conn.effectiveSslMode,
           ),
         );
       case SavedConnectionType.teleportDb:
@@ -401,7 +456,7 @@ class AppState extends ChangeNotifier {
           dbName: conn.database,
           dbUser: conn.username,
           dbPassword: effectivePassword,
-          useSsl: conn.useSsl,
+          useSsl: conn.isSslEnabled,
         );
     }
 

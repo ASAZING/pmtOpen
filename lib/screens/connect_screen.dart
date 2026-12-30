@@ -52,7 +52,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   final _dbCtrl = TextEditingController();
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  bool _useSsl = false;
+  DbSslMode _directSslMode = DbSslMode.verifyFull;
   bool _initializedFromPrefs = false;
 
   @override
@@ -254,7 +254,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
       database: _dbCtrl.text.trim(),
       username: _userCtrl.text.trim(),
       password: _passCtrl.text,
-      useSsl: _useSsl,
+      useSsl: _directSslMode != DbSslMode.disable,
+      sslMode: _directSslMode,
     );
 
     try {
@@ -274,7 +275,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Future<void> _promptAndSaveConnection(SavedConnection draft) async {
     final s = context.read<AppState>().strings;
     final nameCtrl = TextEditingController(text: draft.name);
-    var savePassword = draft.password.isNotEmpty;
+    var savePassword = false;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -351,7 +352,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
         database: db,
         username: _userCtrl.text.trim(),
         password: _passCtrl.text,
-        useSsl: _useSsl,
+        useSsl: _directSslMode != DbSslMode.disable,
+        sslMode: _directSslMode,
       ),
     );
   }
@@ -410,7 +412,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           _dbCtrl.text = conn.database;
           _userCtrl.text = conn.username;
           _passCtrl.text = conn.password;
-          _useSsl = conn.useSsl;
+          _directSslMode = conn.effectiveSslMode;
         case SavedConnectionType.teleportDb:
           _mainTab = 0;
           _teleportMode = 0;
@@ -1068,12 +1070,69 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     border: const OutlineInputBorder(),
                   ),
                 ),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(s.useSslLabel),
-                  value: _useSsl,
-                  onChanged: (v) => setState(() => _useSsl = v),
-                ),
+                const SizedBox(height: 12),
+                if (_directEngine == DbEngine.postgres) ...[
+                  Text(
+                    s.sslModeLabel,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: CupertinoSlidingSegmentedControl<DbSslMode>(
+                      groupValue: _directSslMode,
+                      children: {
+                        DbSslMode.disable: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Text(s.sslDisableLabel),
+                        ),
+                        DbSslMode.require: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Text(s.sslRequireLabel),
+                        ),
+                        DbSslMode.verifyFull: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 7),
+                          child: Text(s.sslVerifyFullLabel),
+                        ),
+                      },
+                      onValueChanged: (v) {
+                        if (v != null) {
+                          HapticFeedback.selectionClick();
+                          setState(() => _directSslMode = v);
+                        }
+                      },
+                    ),
+                  ),
+                  if (_directSslMode != DbSslMode.disable) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _directSslMode == DbSslMode.verifyFull
+                          ? s.sslVerifyFullHint
+                          : s.sslRequireHint,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ] else ...[
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(s.useSslLabel),
+                    value: _directSslMode != DbSslMode.disable,
+                    onChanged: (v) => setState(
+                      () => _directSslMode =
+                          v ? DbSslMode.require : DbSslMode.disable,
+                    ),
+                  ),
+                  if (_directSslMode != DbSslMode.disable)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        s.mysqlSslNotice,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                ],
                 const SizedBox(height: 8),
                 Row(
                   children: [

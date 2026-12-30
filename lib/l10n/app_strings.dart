@@ -150,6 +150,19 @@ class AppStrings {
   // Direct connection
   String get userLabel => isEs ? 'Usuario' : 'Username';
   String get useSslLabel => isEs ? 'Usar SSL/TLS' : 'Use SSL/TLS';
+  String get sslModeLabel => isEs ? 'Modo SSL/TLS' : 'SSL/TLS Mode';
+  String get sslDisableLabel => isEs ? 'Sin SSL' : 'Off';
+  String get sslRequireLabel => 'SSL';
+  String get sslVerifyFullLabel => isEs ? 'Verificar CA' : 'Verify CA';
+  String get sslRequireHint => isEs
+      ? 'Cifra el tráfico sin validar la CA (útil para certificados autofirmados).'
+      : 'Encrypts traffic without CA validation (useful for self-signed certs).';
+  String get sslVerifyFullHint => isEs
+      ? 'Cifra y valida certificado y hostname contra las CAs del sistema.'
+      : 'Encrypts and verifies server certificate & hostname against system CAs.';
+  String get mysqlSslNotice => isEs
+      ? 'El driver MySQL cifra el tráfico pero no verifica la CA del servidor. Usa Teleport en redes no confiables.'
+      : 'The MySQL driver encrypts traffic but does not verify the server CA. Use Teleport on untrusted networks.';
   String get connectBtn => isEs ? 'Conectar' : 'Connect';
   String get viewMockDemoBtn =>
       isEs ? 'Ver datos Mock (Demo)' : 'View Mock Data (Demo)';
