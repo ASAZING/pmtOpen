@@ -462,6 +462,89 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   : s.savedConnectionsCount(state.savedConnections.length),
             ),
           ),
+          PopupMenuButton<ThemeMode>(
+            tooltip: s.themeTooltip,
+            icon: Icon(
+              switch (state.themeMode) {
+                ThemeMode.light => Icons.light_mode_outlined,
+                ThemeMode.dark => Icons.dark_mode_outlined,
+                ThemeMode.system => Icons.brightness_auto_outlined,
+              },
+              size: 20,
+            ),
+            onSelected: (mode) {
+              HapticFeedback.selectionClick();
+              state.setThemeMode(mode);
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: ThemeMode.light,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.light_mode_outlined,
+                      size: 18,
+                      color: state.themeMode == ThemeMode.light
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(s.themeLightLabel)),
+                    if (state.themeMode == ThemeMode.light)
+                      Icon(
+                        Icons.check,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: ThemeMode.dark,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.dark_mode_outlined,
+                      size: 18,
+                      color: state.themeMode == ThemeMode.dark
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(s.themeDarkLabel)),
+                    if (state.themeMode == ThemeMode.dark)
+                      Icon(
+                        Icons.check,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: ThemeMode.system,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.brightness_auto_outlined,
+                      size: 18,
+                      color: state.themeMode == ThemeMode.system
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text(s.themeSystemLabel)),
+                    if (state.themeMode == ThemeMode.system)
+                      Icon(
+                        Icons.check,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
           TextButton.icon(
             onPressed: () {
               HapticFeedback.selectionClick();

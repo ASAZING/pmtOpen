@@ -31,6 +31,12 @@ class AppStrings {
 
   String get switchLanguageTooltip =>
       isEs ? 'Cambiar idioma (ES/EN)' : 'Switch language (ES/EN)';
+  String get themeTooltip =>
+      isEs ? 'Tema (Claro / Oscuro)' : 'Theme (Light / Dark)';
+  String get themeSectionLabel => isEs ? 'Apariencia' : 'Appearance';
+  String get themeSystemLabel => isEs ? 'Sistema' : 'System';
+  String get themeLightLabel => isEs ? 'Claro' : 'Light';
+  String get themeDarkLabel => isEs ? 'Oscuro' : 'Dark';
 
   // Connect screen tabs & headers
   String get tabTeleport => 'Teleport (--tunnel)';

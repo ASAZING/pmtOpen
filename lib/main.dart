@@ -1,4 +1,6 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'screens/connect_screen.dart';
@@ -40,6 +42,12 @@ class PmtOpenApp extends StatelessWidget {
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
+      cupertinoOverrideTheme: CupertinoThemeData(
+        brightness: brightness,
+        primaryColor: accent,
+        scaffoldBackgroundColor: bg,
+        barBackgroundColor: cardBg,
+      ),
       scaffoldBackgroundColor: bg,
       appBarTheme: AppBarTheme(
         backgroundColor: bg,
@@ -47,11 +55,29 @@ class PmtOpenApp extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        systemOverlayStyle:
+            isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         titleTextStyle: TextStyle(
-          color: isDark ? Colors.white : Colors.black,
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
           fontSize: 20,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: cardBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: hairline, width: 0.8),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: cardBg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: hairline, width: 0.8),
         ),
       ),
       cardTheme: CardThemeData(
@@ -137,21 +163,22 @@ class PmtOpenApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'pmtopen',
-      debugShowCheckedModeBanner: false,
-      theme: _buildTheme(Brightness.light),
-      darkTheme: _buildTheme(Brightness.dark),
-      home: Consumer<AppState>(
-        builder: (context, state, _) {
-          return AnimatedSwitcher(
+    return Consumer<AppState>(
+      builder: (context, state, _) {
+        return MaterialApp(
+          title: 'pmtopen',
+          debugShowCheckedModeBanner: false,
+          theme: _buildTheme(Brightness.light),
+          darkTheme: _buildTheme(Brightness.dark),
+          themeMode: state.themeMode,
+          home: AnimatedSwitcher(
             duration: const Duration(milliseconds: 260),
             child: state.isConnectedToDb
                 ? const ExplorerScreen(key: ValueKey('explorer'))
                 : const ConnectScreen(key: ValueKey('connect')),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

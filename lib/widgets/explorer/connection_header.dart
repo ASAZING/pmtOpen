@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -12,9 +13,11 @@ class ConnectionHeader extends StatelessWidget {
   final String connectionSubtitle;
   final AppStrings strings;
   final String localeShortLabel;
+  final ThemeMode themeMode;
   final bool canReconnect;
   final bool isLoading;
   final ExplorerBreakpoint breakpoint;
+  final ValueChanged<ThemeMode> onChangeThemeMode;
   final VoidCallback onToggleLocale;
   final VoidCallback? onReconnect;
   final VoidCallback onOpenFullSchema;
@@ -26,14 +29,22 @@ class ConnectionHeader extends StatelessWidget {
     required this.connectionSubtitle,
     required this.strings,
     required this.localeShortLabel,
+    required this.themeMode,
     required this.canReconnect,
     required this.isLoading,
     required this.breakpoint,
+    required this.onChangeThemeMode,
     required this.onToggleLocale,
     required this.onReconnect,
     required this.onOpenFullSchema,
     required this.onDisconnect,
   });
+
+  IconData _themeIcon(ThemeMode mode) => switch (mode) {
+        ThemeMode.light => Icons.light_mode_outlined,
+        ThemeMode.dark => Icons.dark_mode_outlined,
+        ThemeMode.system => Icons.brightness_auto_outlined,
+      };
 
   Future<void> _openSessionMenu(BuildContext context) async {
     HapticFeedback.selectionClick();
@@ -121,6 +132,45 @@ class ConnectionHeader extends StatelessWidget {
                   Navigator.of(ctx).pop();
                   onToggleLocale();
                 },
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      strings.themeSectionLabel,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    CupertinoSlidingSegmentedControl<ThemeMode>(
+                      groupValue: themeMode,
+                      children: {
+                        ThemeMode.light: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(strings.themeLightLabel),
+                        ),
+                        ThemeMode.dark: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(strings.themeDarkLabel),
+                        ),
+                        ThemeMode.system: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Text(strings.themeSystemLabel),
+                        ),
+                      },
+                      onValueChanged: (mode) {
+                        if (mode != null) {
+                          HapticFeedback.selectionClick();
+                          Navigator.of(ctx).pop();
+                          onChangeThemeMode(mode);
+                        }
+                      },
+                    ),
+                  ],
+                ),
               ),
               const Divider(),
               ListTile(
@@ -248,6 +298,72 @@ class ConnectionHeader extends StatelessWidget {
               ),
             )
           else ...[
+            PopupMenuButton<ThemeMode>(
+              tooltip: strings.themeTooltip,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 168),
+              onSelected: (mode) {
+                HapticFeedback.selectionClick();
+                onChangeThemeMode(mode);
+              },
+              child: SizedBox(
+                width: 34,
+                height: 34,
+                child: Center(
+                  child: Icon(_themeIcon(themeMode), size: 18),
+                ),
+              ),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: ThemeMode.light,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.light_mode_outlined, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(strings.themeLightLabel)),
+                      if (themeMode == ThemeMode.light)
+                        Icon(
+                          Icons.check,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: ThemeMode.dark,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.dark_mode_outlined, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(strings.themeDarkLabel)),
+                      if (themeMode == ThemeMode.dark)
+                        Icon(
+                          Icons.check,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: ThemeMode.system,
+                  child: Row(
+                    children: [
+                      const Icon(Icons.brightness_auto_outlined, size: 18),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(strings.themeSystemLabel)),
+                      if (themeMode == ThemeMode.system)
+                        Icon(
+                          Icons.check,
+                          size: 16,
+                          color: theme.colorScheme.primary,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
             InkWell(
               borderRadius: BorderRadius.circular(8),
               onTap: () {

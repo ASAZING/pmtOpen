@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_strings.dart';
@@ -18,6 +18,7 @@ class AppState extends ChangeNotifier {
   final SecretStore secretStore;
 
   static const _prefLocaleKey = 'app_locale';
+  static const _prefThemeModeKey = 'app_theme_mode';
   static const _prefProxyKey = 'last_teleport_proxy';
   static const _prefUserKey = 'last_teleport_user';
   static const _prefSshUserKey = 'last_ssh_user';
@@ -51,6 +52,7 @@ class AppState extends ChangeNotifier {
 
   AppLocale locale = AppLocale.fromSystem();
   AppStrings get strings => AppStrings(locale);
+  ThemeMode themeMode = ThemeMode.system;
 
   bool isLoading = false;
   String? errorMessage;
@@ -83,6 +85,10 @@ class AppState extends ChangeNotifier {
     final savedLocale = prefs.getString(_prefLocaleKey);
     if (savedLocale != null) {
       locale = AppLocale.fromCode(savedLocale);
+    }
+    final savedTheme = prefs.getString(_prefThemeModeKey);
+    if (savedTheme != null) {
+      themeMode = _parseThemeMode(savedTheme);
     }
     lastProxy = prefs.getString(_prefProxyKey) ?? '';
     lastUsername = prefs.getString(_prefUserKey) ?? '';
@@ -782,6 +788,22 @@ class AppState extends ChangeNotifier {
 
   Future<void> toggleLocale() =>
       setLocale(locale == AppLocale.es ? AppLocale.en : AppLocale.es);
+
+  Future<void> setThemeMode(ThemeMode next) async {
+    if (themeMode == next) return;
+    themeMode = next;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefThemeModeKey, next.name);
+  }
+
+  static ThemeMode _parseThemeMode(String raw) {
+    return switch (raw) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
 
   Future<void> _runBusy(Future<void> Function() action) async {
     isLoading = true;

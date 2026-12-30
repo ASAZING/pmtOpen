@@ -12,7 +12,7 @@ class AppTokens {
   // Light mode base palette
   static const Color lightBg = Color(0xFFF2F4F8);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightSurfaceElevated = Color(0xFFF8FAFC);
+  static const Color lightSurfaceElevated = Color(0xFFF1F5F9);
 
   // Primary indigo/violet accent
   static const Color accentIndigo = Color(0xFF6366F1);
