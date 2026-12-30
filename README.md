@@ -1,8 +1,8 @@
-# pmtOpen
+# PMTOpen
 
 Mobile **PostgreSQL** and **MySQL** database client for **Android**, built with **Flutter** and a native **Go** (`gomobile`) bridge that integrates **Teleport** authentication (username, password, and TOTP 2FA with Google Authenticator or password-only) and automatic on-device local tunnels.
 
-> Built with **Antigravity** (Google DeepMind AI assistant powered by **Gemini**).
+> Website: **[asazing.github.io/pmtOpen](https://asazing.github.io/pmtOpen/)** · Built with **Antigravity** (Google DeepMind AI assistant powered by **Gemini**).
 
 ---
 
@@ -29,13 +29,13 @@ Mobile **PostgreSQL** and **MySQL** database client for **Android**, built with 
 
 ## Screenshots
 
-| Teleport Login | Direct Connection & Mock | Explorer (Card View) |
+| Direct Connection | Table Explorer | SQL Console |
 | :---: | :---: | :---: |
-| ![Teleport Login](docs/screenshots/01_teleport_login.png) | ![Direct Connection and Mock](docs/screenshots/02_direct_mock.png) | ![Card View](docs/screenshots/03_explorer_cards.png) |
+| ![Direct Connection](docs/screenshots/direct_connection.jpg) | ![Table Explorer](docs/screenshots/table_explorer.jpg) | ![SQL Console](docs/screenshots/sql_console.jpg) |
 
-| Explorer (Table View) | Row Editor (UPDATE / INSERT) | SQL Console |
+| ER Diagram | Table Schema | Schema Tables |
 | :---: | :---: | :---: |
-| ![Table View](docs/screenshots/04_explorer_table.png) | ![Row Editor](docs/screenshots/05_row_editor.png) | ![SQL Console](docs/screenshots/06_sql_console.png) |
+| ![ER Diagram](docs/screenshots/er_diagram.jpg) | ![Table Schema](docs/screenshots/table_schema.jpg) | ![Schema Tables](docs/screenshots/schema_tables.jpg) |
 
 ---
 
@@ -89,7 +89,7 @@ Flutter UI (Dart)
 
 ## Credits
 
-**pmtOpen** was designed, programmed, and compiled with **Antigravity** (Google DeepMind / **Gemini**).
+**PMTOpen** was designed, programmed, and compiled with **Antigravity** (Google DeepMind / **Gemini**).
 
 ---
 
