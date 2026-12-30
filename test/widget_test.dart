@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:openpsg/l10n/app_strings.dart';
 import 'package:openpsg/main.dart';
 import 'package:openpsg/models/db_types.dart';
 import 'package:openpsg/services/db/db_client.dart';
+import 'package:openpsg/services/security/secret_store.dart';
 import 'package:openpsg/services/sql/query_result_exporter.dart';
 import 'package:openpsg/services/sql/sql_autocomplete.dart';
 import 'package:openpsg/services/sql/sql_formatter.dart';
@@ -555,8 +558,49 @@ void main() {
     expect(SqlSafetyChecker.requiresConfirmation('SELECT * FROM users;'), isFalse);
     expect(SqlSafetyChecker.requiresConfirmation('UPDATE users SET a = 1 WHERE id = 2;'), isFalse);
     expect(SqlSafetyChecker.requiresConfirmation('UPDATE users SET a = 1;'), isTrue);
+    expect(
+      SqlSafetyChecker.requiresConfirmation(
+        'UPDATE users SET a = 1; SELECT 1 WHERE 1 = 1;',
+      ),
+      isTrue,
+    );
+    expect(
+      SqlSafetyChecker.requiresConfirmation(
+        'WITH x AS (SELECT 1 WHERE false) UPDATE users SET admin = true;',
+      ),
+      isTrue,
+    );
+    expect(
+      SqlSafetyChecker.requiresConfirmation(
+        'UPDATE users SET name = (SELECT x FROM t WHERE id = 1);',
+      ),
+      isTrue,
+    );
+    expect(
+      SqlSafetyChecker.requiresConfirmation(
+        'WITH x AS (SELECT id FROM t WHERE active) UPDATE users SET a = 1 WHERE id IN (SELECT id FROM x);',
+      ),
+      isFalse,
+    );
     expect(SqlSafetyChecker.requiresConfirmation('DELETE FROM users WHERE id = 2;'), isTrue);
     expect(SqlSafetyChecker.requiresConfirmation('DROP TABLE users;'), isTrue);
+
+    expect(
+      QueryResultExporter.sanitizeFileName('../../etc/passwd.csv'),
+      'passwd.csv',
+    );
+    expect(
+      QueryResultExporter.sanitizeFileName('..\\..\\secret.json'),
+      'secret.json',
+    );
+    expect(
+      QueryResultExporter.sanitizeFileName('...hidden'),
+      'hidden',
+    );
+    expect(
+      QueryResultExporter.sanitizeFileName(''),
+      'export.txt',
+    );
 
     const res = QueryResult(
       columns: ['id', 'note'],
@@ -644,5 +688,124 @@ void main() {
 
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
+  });
+
+  test('SavedConnection keeps passwords out of SharedPreferences and migrates legacy entries',
+      () async {
+    final secrets = InMemorySecretStore();
+    final bridge = _FakeTeleportBridge();
+    late _FakeDbClient fakeDb;
+
+    // Seed a legacy saved_connections entry containing a plaintext password.
+    SharedPreferences.setMockInitialValues({
+      'saved_connections': jsonEncode([
+        {
+          'id': 'legacy-1',
+          'name': 'Legacy Prod',
+          'type': 'direct',
+          'engine': 'postgres',
+          'host': 'db.example.com',
+          'port': 5432,
+          'database': 'prod',
+          'username': 'admin',
+          'password': 'legacy-secret-value',
+          'useSsl': true,
+        },
+      ]),
+    });
+
+    final state = AppState(
+      teleportBridge: bridge,
+      dbClientFactory: (cfg) {
+        fakeDb = _FakeDbClient(cfg);
+        return fakeDb;
+      },
+      secretStore: secrets,
+    );
+    await state.init();
+
+    // Password is available in memory and migrated to SecretStore.
+    expect(state.savedConnections.length, 1);
+    expect(state.savedConnections.first.password, 'legacy-secret-value');
+    expect(state.savedConnections.first.effectiveSslMode, DbSslMode.require);
+    expect(await secrets.read('conn_pwd_legacy-1'), 'legacy-secret-value');
+
+    // SharedPreferences JSON no longer contains plaintext password.
+    final prefs = await SharedPreferences.getInstance();
+    final rawAfterMigration = prefs.getString('saved_connections') ?? '';
+    expect(rawAfterMigration, isNot(contains('legacy-secret-value')));
+    expect(rawAfterMigration, isNot(contains('"password"')));
+
+    // Saving a new connection with verifyFull SSL mode stores password only in SecretStore.
+    await state.saveConnection(
+      const SavedConnection(
+        id: 'new-1',
+        name: 'Verified PG',
+        type: SavedConnectionType.direct,
+        engine: DbEngine.postgres,
+        host: 'secure.example.com',
+        port: 5432,
+        database: 'app',
+        username: 'dev',
+        password: 'super-secret-password',
+        useSsl: true,
+        sslMode: DbSslMode.verifyFull,
+      ),
+    );
+    expect(await secrets.read('conn_pwd_new-1'), 'super-secret-password');
+    final rawAfterSave = prefs.getString('saved_connections') ?? '';
+    expect(rawAfterSave, isNot(contains('super-secret-password')));
+
+    // Reloading in a new AppState restores password and verifyFull SSL mode.
+    final reloaded = AppState(
+      teleportBridge: bridge,
+      dbClientFactory: (cfg) {
+        fakeDb = _FakeDbClient(cfg);
+        return fakeDb;
+      },
+      secretStore: secrets,
+    );
+    await reloaded.init();
+    final verified = reloaded.savedConnections.firstWhere((c) => c.id == 'new-1');
+    expect(verified.password, 'super-secret-password');
+    expect(verified.effectiveSslMode, DbSslMode.verifyFull);
+
+    await reloaded.connectSaved(verified);
+    expect(fakeDb.config.effectiveSslMode, DbSslMode.verifyFull);
+    expect(fakeDb.config.password, 'super-secret-password');
+
+    // Deleting removes password from SecretStore as well.
+    await reloaded.deleteSavedConnection('new-1');
+    expect(await secrets.read('conn_pwd_new-1'), isNull);
+  });
+
+  testWidgets('Direct tab shows PostgreSQL SSL modes and MySQL SSL notice',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Conexión directa'));
+    await tester.pumpAndSettle();
+
+    // PostgreSQL shows 3-way SSL selector defaulting to Verify CA.
+    expect(find.text('Sin SSL'), findsOneWidget);
+    expect(find.text('SSL'), findsOneWidget);
+    expect(find.text('Verificar CA'), findsOneWidget);
+
+    // Switch to MySQL and verify SSL notice appears.
+    await tester.tap(find.text('MySQL'));
+    await tester.pumpAndSettle();
+    expect(find.text('Usar SSL/TLS'), findsOneWidget);
+    expect(
+      find.textContaining('no verifica la CA del servidor'),
+      findsOneWidget,
+    );
   });
 }
