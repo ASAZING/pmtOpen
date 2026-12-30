@@ -49,13 +49,13 @@ class TunnelForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
+        if (intent == null || intent.action == ACTION_STOP) {
             stopSelfCleanly()
             return START_NOT_STICKY
         }
 
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "pmtOpen"
-        val subtitle = intent?.getStringExtra(EXTRA_SUBTITLE) ?: "Active database tunnel"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "pmtOpen"
+        val subtitle = intent.getStringExtra(EXTRA_SUBTITLE) ?: "Active database tunnel"
 
         ensureChannel()
         val notification = buildNotification(title, subtitle)
@@ -70,7 +70,7 @@ class TunnelForegroundService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -123,6 +123,7 @@ class TunnelForegroundService : Service() {
             .setContentTitle(title)
             .setContentText(subtitle)
             .setSmallIcon(applicationInfo.icon)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
