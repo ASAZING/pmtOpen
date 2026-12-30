@@ -808,4 +808,51 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+      'Compact mobile layout groups header and table actions into options sheets',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    await state.connectDemo();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Header uses a single options button instead of 4 cramped icons.
+    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
+    expect(find.byIcon(Icons.power_settings_new), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.pumpAndSettle();
+    expect(find.text('Reconectar sesión'), findsOneWidget);
+    expect(find.text('Esquema completo de BD'), findsOneWidget);
+    expect(find.text('Cambiar idioma (EN)'), findsOneWidget);
+    expect(find.text('Desconectar'), findsOneWidget);
+
+    // Dismiss session sheet.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    // Table toolbar groups secondary actions into its options sheet.
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.text('Recargar tabla'), findsOneWidget);
+    expect(find.text('Estructura de tabla'), findsOneWidget);
+    expect(find.text('Exportar CSV'), findsOneWidget);
+    expect(find.text('Exportar JSON'), findsOneWidget);
+  });
 }
