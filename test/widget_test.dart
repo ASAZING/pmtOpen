@@ -13,6 +13,7 @@ import 'package:openpsg/services/sql/sql_autocomplete.dart';
 import 'package:openpsg/services/sql/sql_formatter.dart';
 import 'package:openpsg/services/teleport/teleport_bridge.dart';
 import 'package:openpsg/state/app_state.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -457,7 +458,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Reconnect button is present in ExplorerScreen AppBar.
-    expect(find.byIcon(Icons.sync), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.arrowsClockwise), findsOneWidget);
 
     // Switch to SQL tab and verify multiline editor and embedded IDE popup.
     await tester.tap(find.text('SQL'));
@@ -630,7 +631,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.account_tree_outlined));
+    await tester.tap(find.byIcon(PhosphorIconsRegular.treeStructure));
     await tester.pumpAndSettle();
 
     expect(find.text('Esquema y Relaciones'), findsOneWidget);
@@ -682,7 +683,7 @@ void main() {
       expect(find.text('Copiar JSON'), findsOneWidget);
 
       // Close the inspector cleanly.
-      await tester.tap(find.byIcon(Icons.close).first);
+      await tester.tap(find.byIcon(PhosphorIconsRegular.x).first);
       await tester.pumpAndSettle();
     }
 
@@ -832,10 +833,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Header uses a single options button instead of 4 cramped icons.
-    expect(find.byIcon(Icons.more_horiz), findsOneWidget);
-    expect(find.byIcon(Icons.power_settings_new), findsNothing);
+    expect(find.byIcon(PhosphorIconsRegular.dotsThree), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.power), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.more_horiz));
+    await tester.tap(find.byIcon(PhosphorIconsRegular.dotsThree));
     await tester.pumpAndSettle();
     expect(find.text('Reconectar sesión'), findsOneWidget);
     expect(find.text('Esquema completo de BD'), findsOneWidget);
@@ -847,8 +848,8 @@ void main() {
     await tester.pumpAndSettle();
 
     // Table toolbar groups secondary actions into its options sheet.
-    expect(find.byIcon(Icons.more_vert), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.more_vert));
+    expect(find.byIcon(PhosphorIconsRegular.dotsThreeVertical), findsOneWidget);
+    await tester.tap(find.byIcon(PhosphorIconsRegular.dotsThreeVertical));
     await tester.pumpAndSettle();
     expect(find.text('Recargar tabla'), findsOneWidget);
     expect(find.text('Estructura de tabla'), findsOneWidget);
@@ -871,7 +872,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Open theme menu in ConnectScreen AppBar and select Light.
-    await tester.tap(find.byIcon(Icons.brightness_auto_outlined));
+    await tester.tap(find.byIcon(PhosphorIconsRegular.circleHalf));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Claro'));
     await tester.pumpAndSettle();
@@ -879,7 +880,7 @@ void main() {
     expect(state.themeMode, ThemeMode.light);
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.light);
-    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+    expect(find.byIcon(PhosphorIconsRegular.sun), findsOneWidget);
 
     // Reload AppState to verify persistence.
     final reloaded = AppState(teleportBridge: _FakeTeleportBridge());
@@ -897,7 +898,7 @@ void main() {
     await state.connectDemo();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.light_mode_outlined));
+    await tester.tap(find.byIcon(PhosphorIconsRegular.sun));
     await tester.pumpAndSettle();
     expect(find.text('Claro'), findsOneWidget);
     expect(find.text('Oscuro'), findsOneWidget);
