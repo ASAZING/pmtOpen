@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Phosphor Duotone Database Cylinders (centered slightly up-left for badge balance) -->
+    <!-- Soft duotone top ellipse fill -->
+    <path
+        android:fillColor="#47FFFFFF"
+        android:pathData="M29,37 C29,32.03 38.4,28 50,28 C61.6,28 71,32.03 71,37 C71,41.97 61.6,46 50,46 C38.4,46 29,41.97 29,37 Z" />
+    <!-- Subtle duotone body tint -->
+    <path
+        android:fillColor="#1CFFFFFF"
+        android:pathData="M29,37 L29,67 C29,71.97 38.4,76 50,76 C61.6,76 71,71.97 71,67 L71,37 C71,41.97 61.6,46 50,46 C38.4,46 29,41.97 29,37 Z" />
+
+    <!-- Top ellipse outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M29,37 C29,32.03 38.4,28 50,28 C61.6,28 71,32.03 71,37 C71,41.97 61.6,46 50,46 C38.4,46 29,41.97 29,37 Z" />
+
+    <!-- Middle cylinder band -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M29,37 L29,52 C29,56.97 38.4,61 50,61 C61.6,61 71,56.97 71,52 L71,37" />
+
+    <!-- Bottom cylinder band -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M29,52 L29,67 C29,71.97 38.4,76 50,76 C61.6,76 71,71.97 71,67 L71,52" />
+
+    <!-- Deep indigo halo behind Teleport Shield badge so strokes separate cleanly -->
+    <path
+        android:fillColor="#262163"
+        android:pathData="M56.5,52.5 L80.5,52.5 C81.6,52.5 82.5,53.4 82.5,54.5 L82.5,64.2 C82.5,73.5 73.6,79.8 68.5,81.8 C63.4,79.8 54.5,73.5 54.5,64.2 L54.5,54.5 C54.5,53.4 55.4,52.5 56.5,52.5 Z" />
+
+    <!-- Phosphor Duotone Shield-Check (Teleport Tunnel security accent) -->
+    <path
+        android:fillColor="#3822C55E"
+        android:strokeColor="#4ADE80"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M58.5,55.5 L78.5,55.5 C79.05,55.5 79.5,55.95 79.5,56.5 L79.5,64 C79.5,71.2 72.4,76.3 68.5,77.9 C64.6,76.3 57.5,71.2 57.5,64 L57.5,56.5 C57.5,55.95 57.95,55.5 58.5,55.5 Z" />
+
+    <!-- Checkmark inside shield -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M64,66.2 L67.2,69.4 L73.6,62.6" />
+</vector>

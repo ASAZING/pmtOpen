@@ -122,7 +122,7 @@ class TunnelForegroundService : Service() {
         return builder
             .setContentTitle(title)
             .setContentText(subtitle)
-            .setSmallIcon(applicationInfo.icon)
+            .setSmallIcon(R.drawable.ic_stat_tunnel)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
