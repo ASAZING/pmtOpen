@@ -27,7 +27,13 @@ import (
 	"github.com/gravitational/teleport/api/client/proto"
 	"github.com/gravitational/teleport/api/client/proxy"
 	tssh "github.com/gravitational/teleport/api/ssh"
+	"github.com/gravitational/teleport/api/utils/sshutils"
 	"golang.org/x/crypto/ssh"
+)
+
+const (
+	maxHTTPBodyBytes   int64 = 2 << 20 // 2 MiB max response size from Teleport proxy
+	maxErrorBodyLength       = 300     // Truncate server error bodies surfaced to UI
 )
 
 type sessionInfo struct {
@@ -66,8 +72,10 @@ type authLoginResp struct {
 	Cert        []byte `json:"cert"`
 	TLSCert     []byte `json:"tls_cert"`
 	HostSigners []struct {
-		DomainName string   `json:"domain_name"`
-		Certs      [][]byte `json:"certs,omitempty"`
+		ClusterName      string   `json:"cluster_name"`
+		DomainName       string   `json:"domain_name"`
+		HostCertificates [][]byte `json:"host_certificates,omitempty"`
+		Certs            [][]byte `json:"certs,omitempty"`
 	} `json:"host_signers"`
 }
 
@@ -77,19 +85,20 @@ type activeTunnel struct {
 }
 
 var (
-	mu          sync.Mutex
-	homeDir     string
-	apiClient   *client.Client
-	proxyAddr   string
-	clusterName string
-	username    string
-	privKeyPEM  []byte
-	tlsPubPEM   []byte
-	sshSigner   ssh.Signer
-	userTLSCert tls.Certificate
-	caPool      *x509.CertPool
-	caPEM       []byte
-	tunnels     = make(map[int]*activeTunnel)
+	mu           sync.Mutex
+	homeDir      string
+	apiClient    *client.Client
+	proxyAddr    string
+	clusterName  string
+	username     string
+	privKeyPEM   []byte
+	tlsPubPEM    []byte
+	sshSigner    ssh.Signer
+	sshHostKeyCB ssh.HostKeyCallback
+	userTLSCert  tls.Certificate
+	caPool       *x509.CertPool
+	caPEM        []byte
+	tunnels      = make(map[int]*activeTunnel)
 )
 
 // Init configures the Teleport profile directory inside Android's internal storage.
@@ -134,31 +143,158 @@ func generateKeyPair() (privPEM []byte, tlsPub []byte, sshPub []byte, err error)
 	return privPEM, tlsPub, sshPub, nil
 }
 
-func fetchClusterInfo(ctx context.Context, addr string) (string, []byte, error) {
-	httpClient := &http.Client{Timeout: 15 * time.Second}
+func readLimitedBody(r io.Reader, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("la respuesta HTTP excede el límite de %d bytes", limit)
+	}
+	return data, nil
+}
 
-	pingReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+addr+"/webapi/ping", nil)
+func truncateErrorBody(body []byte) string {
+	cleaned := strings.Join(strings.Fields(string(body)), " ")
+	if cleaned == "" {
+		return "sin detalle del servidor"
+	}
+	runes := []rune(cleaned)
+	if len(runes) > maxErrorBodyLength {
+		return string(runes[:maxErrorBodyLength]) + "..."
+	}
+	return cleaned
+}
+
+func parseSSHHostKeys(rawBlobs ...[]byte) []ssh.PublicKey {
+	var keys []ssh.PublicKey
+	addUnique := func(pub ssh.PublicKey) {
+		if pub == nil {
+			return
+		}
+		for _, existing := range keys {
+			if sshutils.KeysEqual(existing, pub) {
+				return
+			}
+		}
+		keys = append(keys, pub)
+	}
+
+	for _, blob := range rawBlobs {
+		if len(bytes.TrimSpace(blob)) == 0 {
+			continue
+		}
+		for _, rawLine := range bytes.Split(blob, []byte("\n")) {
+			line := bytes.TrimSpace(rawLine)
+			if len(line) == 0 || bytes.HasPrefix(line, []byte("#")) {
+				continue
+			}
+			if _, _, pub, _, _, err := ssh.ParseKnownHosts(line); err == nil {
+				addUnique(pub)
+				continue
+			}
+			if pub, _, _, _, err := ssh.ParseAuthorizedKey(line); err == nil {
+				addUnique(pub)
+			}
+		}
+	}
+	return keys
+}
+
+func buildHostKeyCallback(hostCAs []ssh.PublicKey, cluster string) (ssh.HostKeyCallback, error) {
+	if len(hostCAs) == 0 {
+		return nil, errors.New("no se encontraron claves CA de host SSH de Teleport")
+	}
+	base, err := sshutils.NewHostKeyCallback(sshutils.HostKeyCallbackConfig{
+		GetHostCheckers: func() ([]ssh.PublicKey, error) {
+			return hostCAs, nil
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("error configurando verificación de host SSH: %w", err)
+	}
+	return func(addr string, remote net.Addr, key ssh.PublicKey) error {
+		err := base(addr, remote, key)
+		if err == nil || cluster == "" {
+			return err
+		}
+		// Teleport node certs may list "<node>.<cluster>" when the user enters a short node name.
+		host, port, splitErr := net.SplitHostPort(addr)
+		if splitErr != nil {
+			host = addr
+			port = "3022"
+		}
+		suffix := "." + cluster
+		if host != "" && !strings.HasSuffix(host, suffix) {
+			if retryErr := base(net.JoinHostPort(host+suffix, port), remote, key); retryErr == nil {
+				return nil
+			}
+		}
+		return err
+	}, nil
+}
+
+func fetchClusterInfo(ctx context.Context, addr string) (string, []byte, []byte, error) {
+	httpClient := &http.Client{Timeout: 15 * time.Second}
+	return fetchClusterInfoWithClient(ctx, httpClient, "https://"+addr)
+}
+
+func fetchClusterInfoWithClient(ctx context.Context, httpClient *http.Client, baseURL string) (string, []byte, []byte, error) {
+	pingReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/webapi/ping", nil)
+	if err != nil {
+		return "", nil, nil, err
+	}
 	pingResp, err := httpClient.Do(pingReq)
 	if err != nil {
-		return "", nil, fmt.Errorf("error conectando al proxy %s: %w", addr, err)
+		return "", nil, nil, fmt.Errorf("error conectando al proxy %s: %w", baseURL, err)
 	}
 	defer pingResp.Body.Close()
 
-	var ping pingResponse
-	_ = json.NewDecoder(pingResp.Body).Decode(&ping)
+	pingBody, err := readLimitedBody(pingResp.Body, maxHTTPBodyBytes)
+	if err != nil {
+		return "", nil, nil, fmt.Errorf("error leyendo respuesta de ping: %w", err)
+	}
+	if pingResp.StatusCode < 200 || pingResp.StatusCode >= 300 {
+		return "", nil, nil, fmt.Errorf("el proxy rechazó /webapi/ping (%d): %s", pingResp.StatusCode, truncateErrorBody(pingBody))
+	}
 
-	caReq, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+addr+"/webapi/auth/export?type=tls", nil)
+	var ping pingResponse
+	if err := json.Unmarshal(pingBody, &ping); err != nil {
+		return "", nil, nil, fmt.Errorf("respuesta /webapi/ping inválida: %w", err)
+	}
+
+	caReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/webapi/auth/export?type=tls", nil)
+	if err != nil {
+		return ping.ClusterName, nil, nil, err
+	}
 	caResp, err := httpClient.Do(caReq)
 	if err != nil {
-		return ping.ClusterName, nil, fmt.Errorf("error obteniendo CA del clúster: %w", err)
+		return ping.ClusterName, nil, nil, fmt.Errorf("error obteniendo CA del clúster: %w", err)
 	}
 	defer caResp.Body.Close()
 
-	rawCA, err := io.ReadAll(caResp.Body)
+	rawCA, err := readLimitedBody(caResp.Body, maxHTTPBodyBytes)
 	if err != nil {
-		return ping.ClusterName, nil, err
+		return ping.ClusterName, nil, nil, fmt.Errorf("error leyendo CA del clúster: %w", err)
 	}
-	return ping.ClusterName, rawCA, nil
+	if caResp.StatusCode < 200 || caResp.StatusCode >= 300 {
+		return ping.ClusterName, nil, nil, fmt.Errorf("error obteniendo CA TLS (%d): %s", caResp.StatusCode, truncateErrorBody(rawCA))
+	}
+
+	var rawHostCA []byte
+	hostCAReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/webapi/auth/export?type=host", nil)
+	if err == nil {
+		if hostCAResp, hostErr := httpClient.Do(hostCAReq); hostErr == nil {
+			defer hostCAResp.Body.Close()
+			if hostCAResp.StatusCode >= 200 && hostCAResp.StatusCode < 300 {
+				if data, readErr := readLimitedBody(hostCAResp.Body, maxHTTPBodyBytes); readErr == nil {
+					rawHostCA = data
+				}
+			}
+		}
+	}
+
+	return ping.ClusterName, rawCA, rawHostCA, nil
 }
 
 // Login authenticates with Teleport using username, password, and optional 6-digit TOTP.
@@ -174,7 +310,7 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	cName, rawCA, err := fetchClusterInfo(ctx, addr)
+	cName, rawCA, rawHostCA, err := fetchClusterInfo(ctx, addr)
 	if err != nil {
 		return "", err
 	}
@@ -214,9 +350,12 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 	}
 	defer resp.Body.Close()
 
-	body, _ := io.ReadAll(resp.Body)
+	body, err := readLimitedBody(resp.Body, maxHTTPBodyBytes)
+	if err != nil {
+		return "", fmt.Errorf("error leyendo respuesta de login: %w", err)
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("login rechazado (%d): %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		return "", fmt.Errorf("login rechazado (%d): %s", resp.StatusCode, truncateErrorBody(body))
 	}
 
 	var loginResp authLoginResp
@@ -244,10 +383,22 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 		Certificates: []tls.Certificate{userCert},
 		RootCAs:      pool,
 		ServerName:   host,
+		MinVersion:   tls.VersionTLS12,
 	})
 	if apiClient != nil {
 		_ = apiClient.Close()
 	}
+
+	var hostKeyBlobs [][]byte
+	for _, hs := range loginResp.HostSigners {
+		hostKeyBlobs = append(hostKeyBlobs, hs.HostCertificates...)
+		hostKeyBlobs = append(hostKeyBlobs, hs.Certs...)
+	}
+	if len(rawHostCA) > 0 {
+		hostKeyBlobs = append(hostKeyBlobs, rawHostCA)
+	}
+	hostCAs := parseSSHHostKeys(hostKeyBlobs...)
+	hostKeyCB, _ := buildHostKeyCallback(hostCAs, cName)
 
 	var certSigner ssh.Signer
 	if len(loginResp.Cert) > 0 {
@@ -263,7 +414,7 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 	}
 
 	var c *client.Client
-	if certSigner != nil {
+	if certSigner != nil && hostKeyCB != nil {
 		if pClient, pErr := proxy.NewClient(ctx, proxy.ClientConfig{
 			ProxyAddress:      addr,
 			TLSRoutingEnabled: true,
@@ -271,6 +422,7 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 				return &tls.Config{
 					Certificates: []tls.Certificate{userCert},
 					RootCAs:      pool,
+					MinVersion:   tls.VersionTLS12,
 				}, nil
 			},
 			SSHConfig: tssh.ClientConfig{
@@ -280,7 +432,7 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 						return []ssh.Signer{certSigner}, nil
 					},
 				},
-				HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+				HostKeyCallback: hostKeyCB,
 			},
 			DialTimeout: 20 * time.Second,
 		}); pErr == nil {
@@ -307,6 +459,7 @@ func Login(proxyHost, user, password, otpCode string) (string, error) {
 	privKeyPEM = pPEM
 	tlsPubPEM = tPub
 	sshSigner = certSigner
+	sshHostKeyCB = hostKeyCB
 	userTLSCert = userCert
 	caPool = pool
 	caPEM = rawCA
@@ -497,12 +650,16 @@ func StartSSHTunnel(sshUser, sshNode, remoteHost string, remotePort int) (int, e
 	cName := clusterName
 	user := username
 	signer := sshSigner
+	hostKeyCB := sshHostKeyCB
 	uCert := userTLSCert
 	pool := caPool
 	mu.Unlock()
 
 	if c == nil || signer == nil {
 		return 0, errors.New("no hay sesión SSH activa de Teleport")
+	}
+	if hostKeyCB == nil {
+		return 0, errors.New("no hay CA de host SSH confiable en la sesión de Teleport; vuelve a iniciar sesión")
 	}
 	if sshUser == "" || sshNode == "" || remoteHost == "" || remotePort <= 0 {
 		return 0, errors.New("sshUser, sshNode, remoteHost y remotePort son obligatorios")
@@ -517,6 +674,7 @@ func StartSSHTunnel(sshUser, sshNode, remoteHost string, remotePort int) (int, e
 			return &tls.Config{
 				Certificates: []tls.Certificate{uCert},
 				RootCAs:      pool,
+				MinVersion:   tls.VersionTLS12,
 			}, nil
 		},
 		SSHConfig: tssh.ClientConfig{
@@ -526,7 +684,7 @@ func StartSSHTunnel(sshUser, sshNode, remoteHost string, remotePort int) (int, e
 					return []ssh.Signer{signer}, nil
 				},
 			},
-			HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+			HostKeyCallback: hostKeyCB,
 		},
 		DialTimeout: 20 * time.Second,
 	})
@@ -549,7 +707,7 @@ func StartSSHTunnel(sshUser, sshNode, remoteHost string, remotePort int) (int, e
 	sshConn, chans, reqs, err := ssh.NewClientConn(nodeConn, target, &ssh.ClientConfig{
 		User:            sshUser,
 		Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
-		HostKeyCallback: ssh.InsecureIgnoreHostKey(),
+		HostKeyCallback: hostKeyCB,
 	})
 	if err != nil {
 		tunnelCancel()
@@ -666,6 +824,8 @@ func Logout() error {
 	privKeyPEM = nil
 	tlsPubPEM = nil
 	sshSigner = nil
+	sshHostKeyCB = nil
+	userTLSCert = tls.Certificate{}
 	caPool = nil
 	caPEM = nil
 	return nil
