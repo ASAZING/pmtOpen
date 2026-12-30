@@ -30,6 +30,16 @@ class QueryResultExporter {
     return const JsonEncoder.withIndent('  ').convert(sanitized);
   }
 
+  /// Strips directory separators and unsafe characters from an export file name.
+  static String sanitizeFileName(String raw) {
+    final base = raw.split(RegExp(r'[/\\]')).last;
+    final cleaned = base
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_')
+        .replaceFirst(RegExp(r'^\.+'), '');
+    if (cleaned.isEmpty) return 'export.txt';
+    return cleaned.length > 120 ? cleaned.substring(0, 120) : cleaned;
+  }
+
   /// Writes [content] to a temporary file and opens the native Android share
   /// sheet with `EXTRA_STREAM`, or copies to clipboard on desktop.
   /// Returns `true` if shared natively, `false` if copied to clipboard.
@@ -38,11 +48,12 @@ class QueryResultExporter {
     required String fileName,
     required String mimeType,
   }) async {
+    final safeName = sanitizeFileName(fileName);
     if (!kIsWeb && Platform.isAndroid) {
       try {
         await _channel.invokeMethod<void>('shareFile', {
           'content': content,
-          'fileName': fileName,
+          'fileName': safeName,
           'mimeType': mimeType,
         });
         return true;
