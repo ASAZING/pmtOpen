@@ -54,7 +54,7 @@ class TunnelForegroundService : Service() {
             return START_NOT_STICKY
         }
 
-        val title = intent.getStringExtra(EXTRA_TITLE) ?: "pmtOpen"
+        val title = intent.getStringExtra(EXTRA_TITLE) ?: "PMTOpen"
         val subtitle = intent.getStringExtra(EXTRA_SUBTITLE) ?: "Active database tunnel"
 
         ensureChannel()
@@ -94,7 +94,7 @@ class TunnelForegroundService : Service() {
             if (manager.getNotificationChannel(CHANNEL_ID) == null) {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
-                    "pmtOpen Active Tunnel",
+                    "PMTOpen Active Tunnel",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
                     description = "Keeps database and Teleport tunnels alive when screen locks"

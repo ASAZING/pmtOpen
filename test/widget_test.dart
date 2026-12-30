@@ -258,7 +258,7 @@ void main() {
       ),
     );
 
-    expect(find.text('pmtOpen'), findsOneWidget);
+    expect(find.text('PMTOpen'), findsOneWidget);
     expect(find.text('Teleport (--tunnel)'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Proxy (--proxy)'), findsOneWidget);
     expect(find.text('Iniciar sesión en Teleport'), findsOneWidget);

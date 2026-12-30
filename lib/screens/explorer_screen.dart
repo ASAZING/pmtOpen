@@ -573,7 +573,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
             child: Column(
               children: [
                 ConnectionHeader(
-                  databaseName: cfg?.database ?? 'pmtopen',
+                  databaseName: cfg?.database ?? 'PMTOpen',
                   connectionSubtitle: subtitle,
                   strings: s,
                   localeShortLabel: state.locale.shortLabel,

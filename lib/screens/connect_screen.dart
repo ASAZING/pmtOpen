@@ -471,7 +471,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
               ),
             ),
             const SizedBox(width: 9),
-            const Text('pmtOpen'),
+            const Text('PMTOpen'),
           ],
         ),
         actions: [

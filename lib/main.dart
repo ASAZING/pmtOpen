@@ -166,7 +166,7 @@ class PmtOpenApp extends StatelessWidget {
     return Consumer<AppState>(
       builder: (context, state, _) {
         return MaterialApp(
-          title: 'pmtopen',
+          title: 'PMTOpen',
           debugShowCheckedModeBanner: false,
           theme: _buildTheme(Brightness.light),
           darkTheme: _buildTheme(Brightness.dark),

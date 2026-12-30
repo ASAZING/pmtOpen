@@ -37,7 +37,7 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "startKeepAlive" -> {
-                        val title = call.argument<String>("title") ?: "pmtOpen"
+                        val title = call.argument<String>("title") ?: "PMTOpen"
                         val subtitle = call.argument<String>("subtitle") ?: "Active tunnel"
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
@@ -94,7 +94,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "shareText" -> {
                         val text = call.argument<String>("text") ?: ""
-                        val subject = call.argument<String>("subject") ?: "pmtOpen Export"
+                        val subject = call.argument<String>("subject") ?: "PMTOpen Export"
                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_SUBJECT, subject)

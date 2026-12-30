@@ -484,7 +484,7 @@ class AppState extends ChangeNotifier {
           ? 'Teleport · ${cfg.database}'
           : '${cfg.engine.displayName} · ${cfg.host}:${cfg.port}';
       await TunnelKeepAlive.start(
-        title: 'pmtOpen · ${cfg.database}',
+        title: 'PMTOpen · ${cfg.database}',
         subtitle: subtitle,
       );
     }
