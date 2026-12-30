@@ -156,26 +156,57 @@ class SqlFormatter {
 /// for user confirmation before execution.
 class SqlSafetyChecker {
   static final _stripStringsRe = RegExp(r"'(?:''|[^'])*'");
+  static final _stripDollarStringsRe = RegExp(r'\$([A-Za-z0-9_]*)\$[\s\S]*?\$\1\$');
   static final _stripLineCommentsRe = RegExp(r'--[^\n]*');
   static final _stripBlockCommentsRe = RegExp(r'/\*[\s\S]*?\*/');
+  static final _destructiveRe = RegExp(r'\b(DROP|TRUNCATE|ALTER|DELETE)\b');
+  static final _updateRe = RegExp(r'\bUPDATE\b');
+  static final _whereRe = RegExp(r'\bWHERE\b');
 
   static bool requiresConfirmation(String rawSql) {
     final cleaned = rawSql
         .replaceAll(_stripBlockCommentsRe, ' ')
         .replaceAll(_stripLineCommentsRe, ' ')
+        .replaceAll(_stripDollarStringsRe, "''")
         .replaceAll(_stripStringsRe, "''")
         .toUpperCase();
 
-    if (RegExp(r'\b(DROP|TRUNCATE|ALTER)\b').hasMatch(cleaned)) {
-      return true;
-    }
-    if (RegExp(r'\bDELETE\b').hasMatch(cleaned)) {
-      return true;
-    }
-    if (RegExp(r'\bUPDATE\b').hasMatch(cleaned) &&
-        !RegExp(r'\bWHERE\b').hasMatch(cleaned)) {
-      return true;
+    for (final rawStmt in cleaned.split(';')) {
+      final stmt = rawStmt.trim();
+      if (stmt.isEmpty) continue;
+      if (_destructiveRe.hasMatch(stmt)) {
+        return true;
+      }
+
+      // Strip parenthesized subqueries/CTEs so a WHERE inside a CTE or SET
+      // subquery cannot mask an unfiltered top-level UPDATE.
+      final topLevel = _stripParenthesized(stmt);
+      final updateMatch = _updateRe.firstMatch(topLevel);
+      if (updateMatch != null) {
+        final afterUpdate = topLevel.substring(updateMatch.end);
+        if (!_whereRe.hasMatch(afterUpdate)) {
+          return true;
+        }
+      }
     }
     return false;
+  }
+
+  static String _stripParenthesized(String sql) {
+    final buf = StringBuffer();
+    var depth = 0;
+    for (var i = 0; i < sql.length; i++) {
+      final ch = sql[i];
+      if (ch == '(') {
+        depth++;
+        buf.write(' ');
+      } else if (ch == ')') {
+        if (depth > 0) depth--;
+        buf.write(' ');
+      } else if (depth == 0) {
+        buf.write(ch);
+      }
+    }
+    return buf.toString();
   }
 }
