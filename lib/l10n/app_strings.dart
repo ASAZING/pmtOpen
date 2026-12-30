@@ -347,6 +347,13 @@ class AppStrings {
   String get fieldsSectionLabel => isEs ? 'Campos' : 'Fields';
   String get editRowBtn => isEs ? 'Editar fila' : 'Edit row';
   String get closeTooltip => isEs ? 'Cerrar' : 'Close';
+  String get sessionOptionsTooltip =>
+      isEs ? 'Opciones de sesión' : 'Session options';
+  String get tableOptionsTooltip =>
+      isEs ? 'Opciones de tabla' : 'Table options';
+  String get sqlOptionsTooltip => isEs ? 'Opciones SQL' : 'SQL options';
+  String languageOptionLabel(String nextCode) =>
+      isEs ? 'Cambiar idioma ($nextCode)' : 'Switch language ($nextCode)';
   String showingRowsFooter(int count, int offset, int ms) => isEs
       ? 'Mostrando $count filas · Offset $offset · Consulta: $ms ms'
       : 'Showing $count rows · Offset $offset · Query: $ms ms';

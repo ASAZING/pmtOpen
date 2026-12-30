@@ -6,7 +6,7 @@ import '../../models/db_types.dart';
 import '../../theme/app_tokens.dart';
 
 /// Responsive toolbar with table selector, search field, filter/sort,
-/// secondary actions (Columns, ER, Export, Refresh), and primary Insert action.
+/// secondary actions (grouped into an options sheet on mobile), and Insert.
 class TableToolbar extends StatelessWidget {
   final ExplorerBreakpoint breakpoint;
   final AppStrings strings;
@@ -53,10 +53,134 @@ class TableToolbar extends StatelessWidget {
     required this.onInsertRow,
   });
 
+  Future<void> _openTableOptionsSheet(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final theme = Theme.of(context);
+    final canExport = !isLoading && hasRows && onExport != null;
+    final colsFiltered = totalColCount > 0 && visibleColCount < totalColCount;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.table_rows_outlined,
+                    size: 20,
+                    color: AppTokens.accent(ctx),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      selectedTable?.qualifiedName ??
+                          strings.tableOptionsTooltip,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppTokens.surfaceElevated(ctx),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: AppTokens.hairline(ctx),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      strings.rowsCountBadge(rowCount),
+                      style: AppTokens.monoStyle(
+                        ctx,
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.refresh),
+                title: Text(strings.reloadTableTooltip),
+                enabled: onRefresh != null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  HapticFeedback.lightImpact();
+                  onRefresh?.call();
+                },
+              ),
+              ListTile(
+                leading: Icon(
+                  Icons.view_column_outlined,
+                  color: colsFiltered ? AppTokens.accent(ctx) : null,
+                ),
+                title: Text(
+                  totalColCount > 0
+                      ? strings.visibleColsTitle(visibleColCount, totalColCount)
+                      : strings.columnsShort,
+                ),
+                enabled: onOpenColumns != null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onOpenColumns?.call();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.schema_outlined),
+                title: Text(strings.schemaTooltip),
+                enabled: onOpenSchema != null,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onOpenSchema?.call();
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.ios_share),
+                title: Text(strings.exportCsvLabel),
+                enabled: canExport,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onExport?.call('csv');
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.data_object),
+                title: Text(strings.exportJsonLabel),
+                enabled: canExport,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onExport?.call('json');
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isCompact = breakpoint == ExplorerBreakpoint.compact;
+    final colsFiltered = totalColCount > 0 && visibleColCount < totalColCount;
+
     final tableSelector = _TableSelectorPill(
       label: selectedTable?.qualifiedName ?? strings.selectTablePlaceholder,
+      countLabel: isCompact ? '$rowCount' : null,
       onTap: onOpenTablePicker,
     );
 
@@ -101,7 +225,10 @@ class TableToolbar extends StatelessWidget {
 
     final filterBtn = _ToolbarActionChip(
       icon: Icons.filter_list,
-      label: strings.filtersBtn(activeFilterCount),
+      label: isCompact
+          ? (activeFilterCount > 0 ? '$activeFilterCount' : '')
+          : strings.filtersBtn(activeFilterCount),
+      tooltip: strings.sortTooltip,
       isActive: activeFilterCount > 0,
       onTap: onOpenSort,
     );
@@ -125,10 +252,10 @@ class TableToolbar extends StatelessWidget {
     final secondaryActions = <Widget>[
       _ToolbarActionChip(
         icon: Icons.view_column_outlined,
-        label: totalColCount > 0 && visibleColCount < totalColCount
+        label: colsFiltered
             ? '${strings.columnsShort} ($visibleColCount)'
             : strings.columnsShort,
-        isActive: totalColCount > 0 && visibleColCount < totalColCount,
+        isActive: colsFiltered,
         onTap: onOpenColumns,
       ),
       const SizedBox(width: 6),
@@ -166,8 +293,8 @@ class TableToolbar extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: breakpoint == ExplorerBreakpoint.compact ? 12 : 16,
-        vertical: 10,
+        horizontal: isCompact ? 12 : 16,
+        vertical: isCompact ? 8 : 10,
       ),
       decoration: BoxDecoration(
         color: AppTokens.surface(context),
@@ -182,8 +309,68 @@ class TableToolbar extends StatelessWidget {
               Row(
                 children: [
                   Expanded(child: tableSelector),
-                  const SizedBox(width: 8),
-                  rowCountChip,
+                  if (selectedTable != null) ...[
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: strings.insertRowBtn,
+                      child: Material(
+                        color: onInsertRow != null
+                            ? AppTokens.accent(context)
+                            : AppTokens.accent(context).withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                        child: InkWell(
+                          borderRadius:
+                              BorderRadius.circular(AppTokens.radiusSm),
+                          onTap: onInsertRow,
+                          child: const SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: Icon(
+                              Icons.add,
+                              size: 20,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: strings.tableOptionsTooltip,
+                    child: Material(
+                      color: colsFiltered
+                          ? AppTokens.accent(context).withValues(alpha: 0.14)
+                          : AppTokens.surfaceElevated(context),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                        onTap: () => _openTableOptionsSheet(context),
+                        child: Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(AppTokens.radiusSm),
+                            border: Border.all(
+                              color: colsFiltered
+                                  ? AppTokens.accent(context)
+                                      .withValues(alpha: 0.45)
+                                  : AppTokens.hairline(context),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.more_vert,
+                            size: 19,
+                            color: colsFiltered
+                                ? AppTokens.accent(context)
+                                : null,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 8),
@@ -193,19 +380,6 @@ class TableToolbar extends StatelessWidget {
                   const SizedBox(width: 8),
                   filterBtn,
                 ],
-              ),
-              const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    if (selectedTable != null) ...[
-                      insertBtn,
-                      const SizedBox(width: 8),
-                    ],
-                    ...secondaryActions,
-                  ],
-                ),
               ),
             ],
           ),
@@ -272,9 +446,14 @@ class TableToolbar extends StatelessWidget {
 
 class _TableSelectorPill extends StatelessWidget {
   final String label;
+  final String? countLabel;
   final VoidCallback? onTap;
 
-  const _TableSelectorPill({required this.label, this.onTap});
+  const _TableSelectorPill({
+    required this.label,
+    this.countLabel,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +488,18 @@ class _TableSelectorPill extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
+              if (countLabel != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  countLabel!,
+                  style: AppTokens.monoStyle(
+                    context,
+                    fontSize: 11,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(width: 2),
               const Icon(Icons.keyboard_arrow_down, size: 18),
             ],
           ),
@@ -321,6 +512,7 @@ class _TableSelectorPill extends StatelessWidget {
 class _ToolbarActionChip extends StatelessWidget {
   final IconData icon;
   final String label;
+  final String? tooltip;
   final bool isActive;
   final bool enabled;
   final VoidCallback? onTap;
@@ -328,6 +520,7 @@ class _ToolbarActionChip extends StatelessWidget {
   const _ToolbarActionChip({
     required this.icon,
     required this.label,
+    this.tooltip,
     this.isActive = false,
     this.enabled = true,
     this.onTap,
@@ -336,14 +529,18 @@ class _ToolbarActionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = AppTokens.accent(context);
-    final isDisabled = !enabled || (onTap == null && enabled == true && label != 'Exportar' && label != 'Export');
+    final isDisabled = !enabled ||
+        (onTap == null &&
+            enabled == true &&
+            label != 'Exportar' &&
+            label != 'Export');
     final fg = isActive
         ? accent
         : Theme.of(context).colorScheme.onSurface.withValues(
               alpha: enabled ? 0.88 : 0.35,
             );
 
-    return Material(
+    final chip = Material(
       color: isActive
           ? accent.withValues(alpha: 0.14)
           : AppTokens.surfaceElevated(context),
@@ -352,8 +549,10 @@ class _ToolbarActionChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppTokens.radiusSm),
         onTap: onTap,
         child: Container(
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          height: 38,
+          padding: EdgeInsets.symmetric(
+            horizontal: label.isEmpty ? 10 : 10,
+          ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppTokens.radiusSm),
             border: Border.all(
@@ -368,24 +567,34 @@ class _ToolbarActionChip extends StatelessWidget {
             children: [
               Icon(
                 icon,
-                size: 15,
+                size: 17,
                 color: isDisabled && onTap == null
-                    ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.35)
+                    ? Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: 0.35)
                     : fg,
               ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: fg,
+              if (label.isNotEmpty) ...[
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: fg,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
       ),
     );
+
+    if (tooltip != null) {
+      return Tooltip(message: tooltip!, child: chip);
+    }
+    return chip;
   }
 }

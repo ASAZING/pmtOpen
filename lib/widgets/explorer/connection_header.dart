@@ -5,7 +5,8 @@ import '../../l10n/app_strings.dart';
 import '../../theme/app_tokens.dart';
 
 /// Top connection status bar showing database name, live connection pill,
-/// host/tunnel subtitle, and quick global actions.
+/// host/tunnel subtitle, and responsive global actions (grouped in an options
+/// bottom sheet on compact mobile screens).
 class ConnectionHeader extends StatelessWidget {
   final String databaseName;
   final String connectionSubtitle;
@@ -34,6 +35,119 @@ class ConnectionHeader extends StatelessWidget {
     required this.onDisconnect,
   });
 
+  Future<void> _openSessionMenu(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final theme = Theme.of(context);
+    final nextLocaleCode = localeShortLabel == 'ES' ? 'EN' : 'ES';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppTokens.accent(ctx).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                    ),
+                    child: Icon(
+                      Icons.storage_rounded,
+                      size: 18,
+                      color: AppTokens.accent(ctx),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          databaseName,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          connectionSubtitle,
+                          style: AppTokens.monoStyle(
+                            ctx,
+                            fontSize: 11.5,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _ConnectedPill(label: strings.connectedStatus, compact: true),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Divider(),
+              if (canReconnect)
+                ListTile(
+                  leading: const Icon(Icons.sync),
+                  title: Text(strings.reconnectTooltip),
+                  enabled: !isLoading && onReconnect != null,
+                  onTap: () {
+                    Navigator.of(ctx).pop();
+                    onReconnect?.call();
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.account_tree_outlined),
+                title: Text(strings.fullSchemaTooltip),
+                enabled: !isLoading,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onOpenFullSchema();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(strings.languageOptionLabel(nextLocaleCode)),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onToggleLocale();
+                },
+              ),
+              const Divider(),
+              ListTile(
+                leading: Icon(
+                  Icons.power_settings_new,
+                  color: theme.colorScheme.error,
+                ),
+                title: Text(
+                  strings.disconnectTooltip,
+                  style: TextStyle(
+                    color: theme.colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                enabled: !isLoading,
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  onDisconnect();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isCompact = breakpoint == ExplorerBreakpoint.compact;
@@ -53,8 +167,8 @@ class ConnectionHeader extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: AppTokens.accent(context).withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(AppTokens.radiusSm),
@@ -75,19 +189,19 @@ class ConnectionHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 6,
-                  runSpacing: 2,
+                Row(
                   children: [
-                    Text(
-                      databaseName,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
+                    Flexible(
+                      child: Text(
+                        databaseName,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
+                    const SizedBox(width: 6),
                     _ConnectedPill(
                       label: strings.connectedStatus,
                       compact: isCompact,
@@ -108,63 +222,86 @@ class ConnectionHeader extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 4),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              HapticFeedback.selectionClick();
-              onToggleLocale();
-            },
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: isCompact ? 6 : 8,
-                vertical: 6,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.language, size: 16),
-                  const SizedBox(width: 3),
-                  Text(
-                    localeShortLabel,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+          const SizedBox(width: 8),
+          if (isCompact)
+            Material(
+              color: AppTokens.surfaceElevated(context),
+              borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                onTap: () => _openSessionMenu(context),
+                child: Tooltip(
+                  message: strings.sessionOptionsTooltip,
+                  child: Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(AppTokens.radiusSm),
+                      border: Border.all(
+                        color: AppTokens.hairline(context),
+                        width: 0.8,
+                      ),
                     ),
+                    child: const Icon(Icons.more_horiz, size: 20),
                   ),
-                ],
+                ),
+              ),
+            )
+          else ...[
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onToggleLocale();
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.language, size: 16),
+                    const SizedBox(width: 4),
+                    Text(
+                      localeShortLabel,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (canReconnect)
+            if (canReconnect)
+              IconButton(
+                tooltip: strings.reconnectTooltip,
+                icon: const Icon(Icons.sync, size: 18),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                visualDensity: VisualDensity.compact,
+                onPressed: isLoading ? null : onReconnect,
+              ),
             IconButton(
-              tooltip: strings.reconnectTooltip,
-              icon: const Icon(Icons.sync, size: 18),
+              tooltip: strings.fullSchemaTooltip,
+              icon: const Icon(Icons.account_tree_outlined, size: 18),
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 30, height: 32),
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
               visualDensity: VisualDensity.compact,
-              onPressed: isLoading ? null : onReconnect,
+              onPressed: isLoading ? null : onOpenFullSchema,
             ),
-          IconButton(
-            tooltip: strings.fullSchemaTooltip,
-            icon: const Icon(Icons.account_tree_outlined, size: 18),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 32),
-            visualDensity: VisualDensity.compact,
-            onPressed: isLoading ? null : onOpenFullSchema,
-          ),
-          IconButton(
-            tooltip: strings.disconnectTooltip,
-            icon: Icon(
-              Icons.power_settings_new,
-              size: 18,
-              color: theme.colorScheme.error,
+            IconButton(
+              tooltip: strings.disconnectTooltip,
+              icon: Icon(
+                Icons.power_settings_new,
+                size: 18,
+                color: theme.colorScheme.error,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+              visualDensity: VisualDensity.compact,
+              onPressed: isLoading ? null : onDisconnect,
             ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 32),
-            visualDensity: VisualDensity.compact,
-            onPressed: isLoading ? null : onDisconnect,
-          ),
+          ],
         ],
       ),
     );
@@ -204,15 +341,13 @@ class _ConnectedPill extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: compact ? 10 : 10.5,
-                fontWeight: FontWeight.w600,
-                color: AppTokens.semanticGreen,
-              ),
+          Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: compact ? 10 : 10.5,
+              fontWeight: FontWeight.w600,
+              color: AppTokens.semanticGreen,
             ),
           ),
         ],

@@ -787,6 +787,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
     final s = state.strings;
     final tableName = state.selectedTable?.qualifiedName ?? 'users';
 
+    final isCompact = breakpoint == ExplorerBreakpoint.compact;
+
     Widget buildEditor({required int minLines, required int maxLines}) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -795,70 +797,160 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
           Row(
             children: [
               Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    ActionChip(
-                      label: const Text('SELECT * LIMIT 20'),
-                      onPressed: () {
-                        _sqlCtrl.text = 'SELECT * FROM $tableName LIMIT 20;';
-                        _sqlCtrl.selection = TextSelection.collapsed(
-                          offset: _sqlCtrl.text.length,
-                        );
-                      },
-                    ),
-                    ActionChip(
-                      label: const Text('COUNT(*)'),
-                      onPressed: () {
-                        _sqlCtrl.text = 'SELECT COUNT(*) FROM $tableName;';
-                        _sqlCtrl.selection = TextSelection.collapsed(
-                          offset: _sqlCtrl.text.length,
-                        );
-                      },
-                    ),
-                  ],
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ActionChip(
+                        label: const Text('SELECT * LIMIT 20'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          _sqlCtrl.text = 'SELECT * FROM $tableName LIMIT 20;';
+                          _sqlCtrl.selection = TextSelection.collapsed(
+                            offset: _sqlCtrl.text.length,
+                          );
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      ActionChip(
+                        label: const Text('COUNT(*)'),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          _sqlCtrl.text = 'SELECT COUNT(*) FROM $tableName;';
+                          _sqlCtrl.selection = TextSelection.collapsed(
+                            offset: _sqlCtrl.text.length,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: s.formatSqlTooltip,
-                icon: const Icon(Icons.auto_fix_high, size: 20),
-                onPressed: () {
-                  final formatted = SqlFormatter.format(_sqlCtrl.text);
-                  _sqlCtrl.text = formatted;
-                  _sqlCtrl.selection = TextSelection.collapsed(
-                    offset: formatted.length,
-                  );
-                },
-              ),
-              IconButton(
-                tooltip: s.sqlHistoryTooltip,
-                icon: const Icon(Icons.history, size: 20),
-                onPressed: () => SqlHistorySheet.show(
-                  context,
-                  onSelectSql: (sql) {
-                    _sqlCtrl.text = sql;
+              const SizedBox(width: 4),
+              if (isCompact)
+                PopupMenuButton<String>(
+                  tooltip: s.sqlOptionsTooltip,
+                  icon: const Icon(Icons.more_horiz, size: 20),
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'format':
+                        final formatted = SqlFormatter.format(_sqlCtrl.text);
+                        _sqlCtrl.text = formatted;
+                        _sqlCtrl.selection = TextSelection.collapsed(
+                          offset: formatted.length,
+                        );
+                      case 'history':
+                        SqlHistorySheet.show(
+                          context,
+                          onSelectSql: (sql) {
+                            _sqlCtrl.text = sql;
+                            _sqlCtrl.selection = TextSelection.collapsed(
+                              offset: sql.length,
+                            );
+                          },
+                        );
+                      case 'csv':
+                      case 'json':
+                        if (_sqlResult != null && _sqlResult!.rows.isNotEmpty) {
+                          _exportResult(
+                            state,
+                            _sqlResult!,
+                            action,
+                            'query_result',
+                          );
+                        }
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'format',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.auto_fix_high, size: 18),
+                          const SizedBox(width: 10),
+                          Text(s.formatSqlTooltip),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'history',
+                      child: Row(
+                        children: [
+                          const Icon(Icons.history, size: 18),
+                          const SizedBox(width: 10),
+                          Text(s.sqlHistoryTooltip),
+                        ],
+                      ),
+                    ),
+                    if (_sqlResult != null && _sqlResult!.rows.isNotEmpty) ...[
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'csv',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.ios_share, size: 18),
+                            const SizedBox(width: 10),
+                            Text(s.exportCsvLabel),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'json',
+                        child: Row(
+                          children: [
+                            const Icon(Icons.data_object, size: 18),
+                            const SizedBox(width: 10),
+                            Text(s.exportJsonLabel),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                )
+              else ...[
+                IconButton(
+                  tooltip: s.formatSqlTooltip,
+                  icon: const Icon(Icons.auto_fix_high, size: 20),
+                  onPressed: () {
+                    final formatted = SqlFormatter.format(_sqlCtrl.text);
+                    _sqlCtrl.text = formatted;
                     _sqlCtrl.selection = TextSelection.collapsed(
-                      offset: sql.length,
+                      offset: formatted.length,
                     );
                   },
                 ),
-              ),
-              if (_sqlResult != null && _sqlResult!.rows.isNotEmpty)
-                PopupMenuButton<String>(
-                  tooltip: s.exportTooltip,
-                  icon: const Icon(Icons.ios_share, size: 20),
-                  onSelected: (fmt) => _exportResult(
-                    state,
-                    _sqlResult!,
-                    fmt,
-                    'query_result',
+                IconButton(
+                  tooltip: s.sqlHistoryTooltip,
+                  icon: const Icon(Icons.history, size: 20),
+                  onPressed: () => SqlHistorySheet.show(
+                    context,
+                    onSelectSql: (sql) {
+                      _sqlCtrl.text = sql;
+                      _sqlCtrl.selection = TextSelection.collapsed(
+                        offset: sql.length,
+                      );
+                    },
                   ),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: 'csv', child: Text(s.exportCsvLabel)),
-                    PopupMenuItem(value: 'json', child: Text(s.exportJsonLabel)),
-                  ],
                 ),
+                if (_sqlResult != null && _sqlResult!.rows.isNotEmpty)
+                  PopupMenuButton<String>(
+                    tooltip: s.exportTooltip,
+                    icon: const Icon(Icons.ios_share, size: 20),
+                    onSelected: (fmt) => _exportResult(
+                      state,
+                      _sqlResult!,
+                      fmt,
+                      'query_result',
+                    ),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: 'csv', child: Text(s.exportCsvLabel)),
+                      PopupMenuItem(
+                        value: 'json',
+                        child: Text(s.exportJsonLabel),
+                      ),
+                    ],
+                  ),
+              ],
             ],
           ),
           const SizedBox(height: 8),
