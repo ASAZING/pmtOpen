@@ -21,7 +21,7 @@ Mobile **PostgreSQL** and **MySQL** database client for **Android**, built with 
   - Dynamic forms for **`INSERT`** and **`UPDATE`** (tap any row with a Primary Key).
   - Free-form **SQL Console** with a responsive 2-pane split layout in landscape mode.
 - **Direct Connection & Mock Mode**:
-  - Standard TCP/SSL direct connections plus a built-in **Mock / Demo** mode to preview the UI immediately.
+  - Direct PostgreSQL connections with selectable SSL/TLS modes (`Off`, `SSL`, `Verify CA`), MySQL encrypted connections, encrypted Android Keystore storage for optional saved passwords, and a built-in **Mock / Demo** mode to preview the UI immediately.
 - **Bilingual (EN / ES)**:
   - Automatic system locale detection with a one-tap `EN / ES` language switcher.
 
