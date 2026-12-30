@@ -1,9 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 
 /// Modal bottom sheet for inserting a new row or updating an existing row.
 class RowEditorSheet extends StatefulWidget {
@@ -170,7 +172,12 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
         children: [
           Row(
             children: [
-              Icon(widget.isUpdate ? Icons.edit : Icons.add_box_outlined),
+              PhosphorIcon(
+                widget.isUpdate
+                    ? PhosphorIconsDuotone.pencilSimple
+                    : PhosphorIconsDuotone.plusSquare,
+                color: AppTokens.accent(context),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -179,7 +186,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close),
+                icon: const Icon(PhosphorIconsRegular.x, size: 20),
                 onPressed: () => Navigator.of(context).pop(),
               ),
             ],
@@ -279,7 +286,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Theme.of(context).colorScheme.error,
                   ),
-                  icon: const Icon(Icons.delete_outline),
+                  icon: const Icon(PhosphorIconsRegular.trash, size: 18),
                   label: Text(s.deleteBtn),
                 ),
                 const SizedBox(width: 8),
@@ -293,7 +300,7 @@ class _RowEditorSheetState extends State<RowEditorSheet> {
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.save),
+                      : const Icon(PhosphorIconsRegular.floppyDisk, size: 18),
                   label: Text(
                     widget.isUpdate ? s.saveUpdateBtn : s.executeInsertBtn,
                   ),

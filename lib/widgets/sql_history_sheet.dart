@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 
 /// Modal bottom sheet for browsing executed SQL queries and favorites.
 class SqlHistorySheet extends StatefulWidget {
@@ -47,7 +49,10 @@ class _SqlHistorySheetState extends State<SqlHistorySheet> {
           children: [
             Row(
               children: [
-                const Icon(Icons.history),
+                PhosphorIcon(
+                  PhosphorIconsDuotone.clockCounterClockwise,
+                  color: AppTokens.accent(context),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -61,7 +66,7 @@ class _SqlHistorySheetState extends State<SqlHistorySheet> {
                     child: Text(s.clearHistoryBtn),
                   ),
                 IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(PhosphorIconsRegular.x, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -106,10 +111,10 @@ class _SqlHistorySheetState extends State<SqlHistorySheet> {
                                   tooltip: s.favoriteTooltip,
                                   icon: Icon(
                                     item.isFavorite
-                                        ? Icons.star
-                                        : Icons.star_border,
+                                        ? PhosphorIconsFill.star
+                                        : PhosphorIconsRegular.star,
                                     color: item.isFavorite
-                                        ? Colors.amber
+                                        ? AppTokens.semanticAmber
                                         : null,
                                   ),
                                   onPressed: () =>
@@ -117,7 +122,10 @@ class _SqlHistorySheetState extends State<SqlHistorySheet> {
                                 ),
                                 IconButton(
                                   tooltip: s.deleteBtn,
-                                  icon: const Icon(Icons.delete_outline),
+                                  icon: const Icon(
+                                    PhosphorIconsRegular.trash,
+                                    size: 19,
+                                  ),
                                   onPressed: () =>
                                       state.deleteSqlHistoryItem(item.sql),
                                 ),

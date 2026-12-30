@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../theme/app_tokens.dart';
@@ -41,9 +42,9 @@ class ConnectionHeader extends StatelessWidget {
   });
 
   IconData _themeIcon(ThemeMode mode) => switch (mode) {
-        ThemeMode.light => Icons.light_mode_outlined,
-        ThemeMode.dark => Icons.dark_mode_outlined,
-        ThemeMode.system => Icons.brightness_auto_outlined,
+        ThemeMode.light => PhosphorIconsRegular.sun,
+        ThemeMode.dark => PhosphorIconsRegular.moon,
+        ThemeMode.system => PhosphorIconsRegular.circleHalf,
       };
 
   Future<void> _openSessionMenu(BuildContext context) async {
@@ -71,9 +72,9 @@ class ConnectionHeader extends StatelessWidget {
                       color: AppTokens.accent(ctx).withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(AppTokens.radiusSm),
                     ),
-                    child: Icon(
-                      Icons.storage_rounded,
-                      size: 18,
+                    child: PhosphorIcon(
+                      PhosphorIconsDuotone.database,
+                      size: 20,
                       color: AppTokens.accent(ctx),
                     ),
                   ),
@@ -108,7 +109,7 @@ class ConnectionHeader extends StatelessWidget {
               const Divider(),
               if (canReconnect)
                 ListTile(
-                  leading: const Icon(Icons.sync),
+                  leading: const Icon(PhosphorIconsRegular.arrowsClockwise),
                   title: Text(strings.reconnectTooltip),
                   enabled: !isLoading && onReconnect != null,
                   onTap: () {
@@ -117,7 +118,7 @@ class ConnectionHeader extends StatelessWidget {
                   },
                 ),
               ListTile(
-                leading: const Icon(Icons.account_tree_outlined),
+                leading: const Icon(PhosphorIconsRegular.treeStructure),
                 title: Text(strings.fullSchemaTooltip),
                 enabled: !isLoading,
                 onTap: () {
@@ -126,7 +127,7 @@ class ConnectionHeader extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.language),
+                leading: const Icon(PhosphorIconsRegular.globeSimple),
                 title: Text(strings.languageOptionLabel(nextLocaleCode)),
                 onTap: () {
                   Navigator.of(ctx).pop();
@@ -175,7 +176,7 @@ class ConnectionHeader extends StatelessWidget {
               const Divider(),
               ListTile(
                 leading: Icon(
-                  Icons.power_settings_new,
+                  PhosphorIconsRegular.power,
                   color: theme.colorScheme.error,
                 ),
                 title: Text(
@@ -227,9 +228,9 @@ class ConnectionHeader extends StatelessWidget {
                 width: 0.8,
               ),
             ),
-            child: Icon(
-              Icons.storage_rounded,
-              size: 18,
+            child: PhosphorIcon(
+              PhosphorIconsDuotone.database,
+              size: 20,
               color: AppTokens.accent(context),
             ),
           ),
@@ -292,7 +293,7 @@ class ConnectionHeader extends StatelessWidget {
                         width: 0.8,
                       ),
                     ),
-                    child: const Icon(Icons.more_horiz, size: 20),
+                    child: const Icon(PhosphorIconsRegular.dotsThree, size: 22),
                   ),
                 ),
               ),
@@ -318,12 +319,12 @@ class ConnectionHeader extends StatelessWidget {
                   value: ThemeMode.light,
                   child: Row(
                     children: [
-                      const Icon(Icons.light_mode_outlined, size: 18),
+                      const Icon(PhosphorIconsRegular.sun, size: 18),
                       const SizedBox(width: 10),
                       Expanded(child: Text(strings.themeLightLabel)),
                       if (themeMode == ThemeMode.light)
                         Icon(
-                          Icons.check,
+                          PhosphorIconsRegular.check,
                           size: 16,
                           color: theme.colorScheme.primary,
                         ),
@@ -334,12 +335,12 @@ class ConnectionHeader extends StatelessWidget {
                   value: ThemeMode.dark,
                   child: Row(
                     children: [
-                      const Icon(Icons.dark_mode_outlined, size: 18),
+                      const Icon(PhosphorIconsRegular.moon, size: 18),
                       const SizedBox(width: 10),
                       Expanded(child: Text(strings.themeDarkLabel)),
                       if (themeMode == ThemeMode.dark)
                         Icon(
-                          Icons.check,
+                          PhosphorIconsRegular.check,
                           size: 16,
                           color: theme.colorScheme.primary,
                         ),
@@ -350,12 +351,12 @@ class ConnectionHeader extends StatelessWidget {
                   value: ThemeMode.system,
                   child: Row(
                     children: [
-                      const Icon(Icons.brightness_auto_outlined, size: 18),
+                      const Icon(PhosphorIconsRegular.circleHalf, size: 18),
                       const SizedBox(width: 10),
                       Expanded(child: Text(strings.themeSystemLabel)),
                       if (themeMode == ThemeMode.system)
                         Icon(
-                          Icons.check,
+                          PhosphorIconsRegular.check,
                           size: 16,
                           color: theme.colorScheme.primary,
                         ),
@@ -375,7 +376,7 @@ class ConnectionHeader extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.language, size: 16),
+                    const Icon(PhosphorIconsRegular.globeSimple, size: 16),
                     const SizedBox(width: 4),
                     Text(
                       localeShortLabel,
@@ -391,7 +392,7 @@ class ConnectionHeader extends StatelessWidget {
             if (canReconnect)
               IconButton(
                 tooltip: strings.reconnectTooltip,
-                icon: const Icon(Icons.sync, size: 18),
+                icon: const Icon(PhosphorIconsRegular.arrowsClockwise, size: 18),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                 visualDensity: VisualDensity.compact,
@@ -399,7 +400,7 @@ class ConnectionHeader extends StatelessWidget {
               ),
             IconButton(
               tooltip: strings.fullSchemaTooltip,
-              icon: const Icon(Icons.account_tree_outlined, size: 18),
+              icon: const Icon(PhosphorIconsRegular.treeStructure, size: 18),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints.tightFor(width: 34, height: 34),
               visualDensity: VisualDensity.compact,
@@ -408,7 +409,7 @@ class ConnectionHeader extends StatelessWidget {
             IconButton(
               tooltip: strings.disconnectTooltip,
               icon: Icon(
-                Icons.power_settings_new,
+                PhosphorIconsRegular.power,
                 size: 18,
                 color: theme.colorScheme.error,
               ),

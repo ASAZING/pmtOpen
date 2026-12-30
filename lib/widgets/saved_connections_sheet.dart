@@ -1,9 +1,11 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 
 /// Dedicated modal module for browsing, connecting, editing, and deleting
 /// saved database connection profiles.
@@ -122,7 +124,10 @@ class SavedConnectionsSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.bookmarks_outlined),
+                PhosphorIcon(
+                  PhosphorIconsDuotone.bookmarksSimple,
+                  color: AppTokens.accent(context),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -131,7 +136,7 @@ class SavedConnectionsSheet extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(PhosphorIconsRegular.x, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -145,9 +150,9 @@ class SavedConnectionsSheet extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              Icons.bookmarks_outlined,
-                              size: 40,
+                            PhosphorIcon(
+                              PhosphorIconsDuotone.bookmarksSimple,
+                              size: 42,
                               color: Theme.of(context).colorScheme.primary,
                             ),
                             const SizedBox(height: 12),
@@ -172,14 +177,19 @@ class SavedConnectionsSheet extends StatelessWidget {
                       itemBuilder: (ctx, index) {
                         final conn = items[index];
                         final icon = switch (conn.type) {
-                          SavedConnectionType.direct => Icons.dns_outlined,
+                          SavedConnectionType.direct =>
+                            PhosphorIconsDuotone.hardDrives,
                           SavedConnectionType.teleportDb =>
-                            Icons.vpn_key_outlined,
-                          SavedConnectionType.teleportSsh => Icons.lan_outlined,
+                            PhosphorIconsDuotone.key,
+                          SavedConnectionType.teleportSsh =>
+                            PhosphorIconsDuotone.plugsConnected,
                         };
                         return Card(
                           child: ListTile(
-                            leading: Icon(icon),
+                            leading: PhosphorIcon(
+                              icon,
+                              color: AppTokens.accent(ctx),
+                            ),
                             title: Text(
                               conn.name,
                               style:
@@ -194,7 +204,10 @@ class SavedConnectionsSheet extends StatelessWidget {
                               children: [
                                 IconButton(
                                   tooltip: s.loadInFormTooltip,
-                                  icon: const Icon(Icons.edit_outlined),
+                                  icon: const Icon(
+                                    PhosphorIconsRegular.pencilSimple,
+                                    size: 19,
+                                  ),
                                   onPressed: state.isLoading
                                       ? null
                                       : () {
@@ -204,7 +217,10 @@ class SavedConnectionsSheet extends StatelessWidget {
                                 ),
                                 IconButton(
                                   tooltip: s.deleteBtn,
-                                  icon: const Icon(Icons.delete_outline),
+                                  icon: const Icon(
+                                    PhosphorIconsRegular.trash,
+                                    size: 19,
+                                  ),
                                   onPressed: state.isLoading
                                       ? null
                                       : () => _deleteSaved(context, conn),

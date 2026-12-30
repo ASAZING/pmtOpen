@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../theme/app_tokens.dart';
@@ -36,13 +37,19 @@ class BottomNavBar extends StatelessWidget {
         },
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.table_rows_outlined),
-            selectedIcon: const Icon(Icons.table_rows),
+            icon: const Icon(PhosphorIconsRegular.table),
+            selectedIcon: PhosphorIcon(
+              PhosphorIconsDuotone.table,
+              color: AppTokens.accent(context),
+            ),
             label: strings.navTables,
           ),
           NavigationDestination(
-            icon: const Icon(Icons.terminal_outlined),
-            selectedIcon: const Icon(Icons.terminal),
+            icon: const Icon(PhosphorIconsRegular.terminalWindow),
+            selectedIcon: PhosphorIcon(
+              PhosphorIconsDuotone.terminalWindow,
+              color: AppTokens.accent(context),
+            ),
             label: strings.navSql,
           ),
         ],

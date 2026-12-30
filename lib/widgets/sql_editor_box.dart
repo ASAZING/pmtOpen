@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../models/db_types.dart';
 import '../services/sql/sql_autocomplete.dart';
@@ -310,7 +311,7 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
                       right: 2,
                       child: IconButton(
                         tooltip: widget.clearTooltip,
-                        icon: const Icon(Icons.clear, size: 18),
+                        icon: const Icon(PhosphorIconsRegular.x, size: 17),
                         visualDensity: VisualDensity.compact,
                         onPressed: () {
                           widget.controller.clear();
@@ -346,11 +347,13 @@ class _SqlEditorBoxState extends State<SqlEditorBox> {
                               final item = suggestions[idx];
                               final icon = switch (item.kind) {
                                 SqlSuggestionKind.table =>
-                                  Icons.table_chart_outlined,
+                                  PhosphorIconsRegular.table,
                                 SqlSuggestionKind.column =>
-                                  Icons.view_column_outlined,
-                                SqlSuggestionKind.function => Icons.functions,
-                                SqlSuggestionKind.keyword => Icons.code,
+                                  PhosphorIconsRegular.columns,
+                                SqlSuggestionKind.function =>
+                                  PhosphorIconsRegular.function,
+                                SqlSuggestionKind.keyword =>
+                                  PhosphorIconsRegular.code,
                               };
                               final iconColor = switch (item.kind) {
                                 SqlSuggestionKind.table =>

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../theme/app_tokens.dart';
@@ -67,7 +68,7 @@ class PaginationFooter extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _PageButton(
-            icon: Icons.chevron_left,
+            icon: PhosphorIconsRegular.caretLeft,
             enabled: !isLoading && offset > 0,
             onPressed: () {
               HapticFeedback.selectionClick();
@@ -76,7 +77,7 @@ class PaginationFooter extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           _PageButton(
-            icon: Icons.chevron_right,
+            icon: PhosphorIconsRegular.caretRight,
             enabled: !isLoading && hasMore,
             onPressed: () {
               HapticFeedback.selectionClick();

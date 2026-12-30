@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 
 /// Modal bottom sheet showing full cell text or pretty-printed JSON with copy.
 class CellViewerSheet extends StatelessWidget {
@@ -66,7 +68,10 @@ class CellViewerSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.article_outlined),
+                PhosphorIcon(
+                  PhosphorIconsDuotone.fileText,
+                  color: AppTokens.accent(context),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -91,12 +96,12 @@ class CellViewerSheet extends StatelessWidget {
                       SnackBar(content: Text(s.copiedToClipboardMsg)),
                     );
                   },
-                  icon: const Icon(Icons.copy, size: 16),
+                  icon: const Icon(PhosphorIconsRegular.copy, size: 16),
                   label: Text(s.copyBtn),
                 ),
                 const SizedBox(width: 4),
                 IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(PhosphorIconsRegular.x, size: 20),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],

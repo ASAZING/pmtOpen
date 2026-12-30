@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../models/db_types.dart';
@@ -169,8 +170,8 @@ class _AuditDataGridState extends State<AuditDataGrid> {
                     if (isSorted)
                       Icon(
                         widget.ascending
-                            ? Icons.arrow_upward
-                            : Icons.arrow_downward,
+                            ? PhosphorIconsRegular.arrowUp
+                            : PhosphorIconsRegular.arrowDown,
                         size: 13,
                         color: AppTokens.accent(context),
                       ),

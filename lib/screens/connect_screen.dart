@@ -1,10 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 import '../widgets/saved_connections_sheet.dart';
 
 /// Connection screen supporting Teleport login (password + TOTP) and direct DB connections.
@@ -443,7 +445,35 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('pmtOpen'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppTokens.accent(context),
+                    const Color(0xFF4338CA),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: const Center(
+                child: PhosphorIcon(
+                  PhosphorIconsDuotone.database,
+                  size: 17,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 9),
+            const Text('pmtOpen'),
+          ],
+        ),
         actions: [
           TextButton.icon(
             onPressed: state.isLoading
@@ -455,7 +485,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       onLoadIntoForm: _loadSavedIntoForm,
                     );
                   },
-            icon: const Icon(Icons.bookmarks_outlined, size: 18),
+            icon: const Icon(PhosphorIconsRegular.bookmarksSimple, size: 18),
             label: Text(
               state.savedConnections.isEmpty
                   ? s.tabSaved
@@ -466,9 +496,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
             tooltip: s.themeTooltip,
             icon: Icon(
               switch (state.themeMode) {
-                ThemeMode.light => Icons.light_mode_outlined,
-                ThemeMode.dark => Icons.dark_mode_outlined,
-                ThemeMode.system => Icons.brightness_auto_outlined,
+                ThemeMode.light => PhosphorIconsRegular.sun,
+                ThemeMode.dark => PhosphorIconsRegular.moon,
+                ThemeMode.system => PhosphorIconsRegular.circleHalf,
               },
               size: 20,
             ),
@@ -482,7 +512,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.light_mode_outlined,
+                      PhosphorIconsRegular.sun,
                       size: 18,
                       color: state.themeMode == ThemeMode.light
                           ? Theme.of(context).colorScheme.primary
@@ -492,7 +522,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     Expanded(child: Text(s.themeLightLabel)),
                     if (state.themeMode == ThemeMode.light)
                       Icon(
-                        Icons.check,
+                        PhosphorIconsRegular.check,
                         size: 16,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -504,7 +534,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.dark_mode_outlined,
+                      PhosphorIconsRegular.moon,
                       size: 18,
                       color: state.themeMode == ThemeMode.dark
                           ? Theme.of(context).colorScheme.primary
@@ -514,7 +544,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     Expanded(child: Text(s.themeDarkLabel)),
                     if (state.themeMode == ThemeMode.dark)
                       Icon(
-                        Icons.check,
+                        PhosphorIconsRegular.check,
                         size: 16,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -526,7 +556,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 child: Row(
                   children: [
                     Icon(
-                      Icons.brightness_auto_outlined,
+                      PhosphorIconsRegular.circleHalf,
                       size: 18,
                       color: state.themeMode == ThemeMode.system
                           ? Theme.of(context).colorScheme.primary
@@ -536,7 +566,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                     Expanded(child: Text(s.themeSystemLabel)),
                     if (state.themeMode == ThemeMode.system)
                       Icon(
-                        Icons.check,
+                        PhosphorIconsRegular.check,
                         size: 16,
                         color: Theme.of(context).colorScheme.primary,
                       ),
@@ -550,7 +580,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
               HapticFeedback.selectionClick();
               state.toggleLocale();
             },
-            icon: const Icon(Icons.language, size: 18),
+            icon: const Icon(PhosphorIconsRegular.globeSimple, size: 18),
             label: Text(state.locale.shortLabel),
           ),
         ],
@@ -695,7 +725,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.login),
+                        : const Icon(PhosphorIconsRegular.signIn),
                     label: Text(s.signInTeleport),
                   ),
                 ],
@@ -705,7 +735,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
         ] else ...[
           Card(
             child: ListTile(
-              leading: const Icon(Icons.verified_user, color: Colors.green),
+              leading: const PhosphorIcon(
+                PhosphorIconsDuotone.shieldCheck,
+                size: 26,
+                color: AppTokens.semanticGreen,
+              ),
               title: Text('${session.username} @ ${session.cluster}'),
               subtitle: Text('Proxy: ${session.proxy}'),
               trailing: Wrap(
@@ -713,14 +747,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 children: [
                   IconButton(
                     tooltip: s.refreshDbsTooltip,
-                    icon: const Icon(Icons.refresh),
+                    icon: const Icon(PhosphorIconsRegular.arrowClockwise),
                     onPressed: state.isLoading
                         ? null
                         : state.refreshTeleportDatabases,
                   ),
                   IconButton(
                     tooltip: s.logoutTeleportTooltip,
-                    icon: const Icon(Icons.logout),
+                    icon: const Icon(PhosphorIconsRegular.signOut),
                     onPressed: state.isLoading
                         ? null
                         : () async {
@@ -855,7 +889,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.vpn_key),
+                                : const Icon(PhosphorIconsRegular.key),
                             label: Text(s.connectWithTeleport),
                           ),
                         ),
@@ -863,7 +897,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         OutlinedButton.icon(
                           onPressed:
                               state.isLoading ? null : _saveTeleportDbDraft,
-                          icon: const Icon(Icons.bookmark_add_outlined),
+                          icon: const Icon(PhosphorIconsRegular.bookmarkSimple),
                           label: Text(s.saveConfigBtn),
                         ),
                       ],
@@ -1010,7 +1044,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Icon(Icons.lan),
+                                : const Icon(PhosphorIconsRegular.plugsConnected),
                             label: Text(s.openSshAndConnect),
                           ),
                         ),
@@ -1018,7 +1052,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         OutlinedButton.icon(
                           onPressed:
                               state.isLoading ? null : _saveTeleportSshDraft,
-                          icon: const Icon(Icons.bookmark_add_outlined),
+                          icon: const Icon(PhosphorIconsRegular.bookmarkSimple),
                           label: Text(s.saveConfigBtn),
                         ),
                       ],
@@ -1044,17 +1078,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ...state.teleportDatabases.map(
               (db) => Card(
                 child: ListTile(
-                  leading: Icon(
+                  leading: PhosphorIcon(
                     db.engine == DbEngine.postgres
-                        ? Icons.dns
-                        : Icons.table_chart,
+                        ? PhosphorIconsDuotone.database
+                        : PhosphorIconsDuotone.table,
+                    color: AppTokens.accent(context),
                   ),
                   title: Text(db.name),
                   subtitle: Text(
                     '${db.engine.displayName} · ${db.uri}'
                     '${db.description.isNotEmpty ? "\n${db.description}" : ""}',
                   ),
-                  trailing: const Icon(Icons.chevron_right),
+                  trailing: const Icon(PhosphorIconsRegular.caretRight, size: 18),
                   onTap: state.isLoading
                       ? null
                       : () => _promptAndConnectTeleportDb(db),
@@ -1230,14 +1265,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.bolt),
+                            : const Icon(PhosphorIconsRegular.lightning),
                         label: Text(s.connectBtn),
                       ),
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: state.isLoading ? null : _saveDirectDraft,
-                      icon: const Icon(Icons.bookmark_add_outlined),
+                      icon: const Icon(PhosphorIconsRegular.bookmarkSimple),
                       label: Text(s.saveConfigBtn),
                     ),
                   ],
@@ -1247,7 +1282,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   onPressed: state.isLoading
                       ? null
                       : () => context.read<AppState>().connectDemo(),
-                  icon: const Icon(Icons.science_outlined),
+                  icon: const Icon(PhosphorIconsRegular.flask),
                   label: Text(s.viewMockDemoBtn),
                 ),
               ],

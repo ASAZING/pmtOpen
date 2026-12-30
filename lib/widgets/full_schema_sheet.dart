@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
 import '../state/app_state.dart';
+import '../theme/app_tokens.dart';
 
 /// Full database schema explorer showing all tables, columns, foreign-key
 /// relationships, and an interactive pan-and-zoom ER diagram.
@@ -114,7 +116,10 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
                 TextField(
                   decoration: InputDecoration(
                     hintText: s.searchTableHint,
-                    prefixIcon: const Icon(Icons.search, size: 20),
+                    prefixIcon: const Icon(
+                      PhosphorIconsRegular.magnifyingGlass,
+                      size: 18,
+                    ),
                     isDense: true,
                   ),
                   onChanged: (v) =>
@@ -172,7 +177,10 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ExpansionTile(
-            leading: const Icon(Icons.table_chart_outlined),
+            leading: PhosphorIcon(
+              PhosphorIconsDuotone.table,
+              color: AppTokens.accent(context),
+            ),
             title: Text(
               t.qualifiedName,
               style: const TextStyle(fontWeight: FontWeight.w600),
@@ -186,10 +194,10 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
                 dense: true,
                 leading: Icon(
                   col.isPrimaryKey
-                      ? Icons.vpn_key
+                      ? PhosphorIconsRegular.key
                       : (fkMatch.isNotEmpty
-                          ? Icons.link
-                          : Icons.view_column_outlined),
+                          ? PhosphorIconsRegular.link
+                          : PhosphorIconsRegular.columns),
                   size: 16,
                   color: col.isPrimaryKey
                       ? theme.colorScheme.primary
@@ -260,7 +268,7 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
-            leading: const Icon(Icons.link),
+            leading: const Icon(PhosphorIconsRegular.link),
             title: Text(
               '${fk.fromTable}.${fk.fromColumn}  →  ${fk.toTable}.${fk.toColumn}',
               style: const TextStyle(
@@ -383,10 +391,10 @@ class _FullSchemaSheetState extends State<FullSchemaSheet> {
                                     children: [
                                       Icon(
                                         c.isPrimaryKey
-                                            ? Icons.vpn_key
+                                            ? PhosphorIconsRegular.key
                                             : (isFk
-                                                ? Icons.link
-                                                : Icons.circle_outlined),
+                                                ? PhosphorIconsRegular.link
+                                                : PhosphorIconsRegular.circle),
                                         size: 11,
                                         color: c.isPrimaryKey
                                             ? theme.colorScheme.primary

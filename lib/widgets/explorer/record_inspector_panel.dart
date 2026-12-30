@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../theme/app_tokens.dart';
@@ -110,9 +111,9 @@ class RecordInspectorPanel extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.data_object_rounded,
-                size: 18,
+              PhosphorIcon(
+                PhosphorIconsDuotone.bracketsCurly,
+                size: 19,
                 color: AppTokens.accent(context),
               ),
               const SizedBox(width: 8),
@@ -128,19 +129,19 @@ class RecordInspectorPanel extends StatelessWidget {
               if (onEdit != null)
                 IconButton(
                   tooltip: strings.editRowBtn,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  icon: const Icon(PhosphorIconsRegular.pencilSimple, size: 18),
                   visualDensity: VisualDensity.compact,
                   onPressed: onEdit,
                 ),
               IconButton(
                 tooltip: strings.copyJsonBtn,
-                icon: const Icon(Icons.copy_all_outlined, size: 18),
+                icon: const Icon(PhosphorIconsRegular.copySimple, size: 18),
                 visualDensity: VisualDensity.compact,
                 onPressed: () => _copy(context, jsonString),
               ),
               IconButton(
                 tooltip: strings.closeTooltip,
-                icon: const Icon(Icons.close, size: 18),
+                icon: const Icon(PhosphorIconsRegular.x, size: 18),
                 visualDensity: VisualDensity.compact,
                 onPressed: onClose,
               ),
@@ -230,7 +231,7 @@ class RecordInspectorPanel extends StatelessWidget {
                           visualDensity: VisualDensity.compact,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
-                        icon: const Icon(Icons.copy, size: 14),
+                        icon: const Icon(PhosphorIconsRegular.copy, size: 14),
                         label: Text(
                           strings.copyJsonBtn,
                           style: const TextStyle(fontSize: 12),
@@ -388,7 +389,7 @@ class _KeyValueTile extends StatelessWidget {
               ),
             ),
             Icon(
-              Icons.copy,
+              PhosphorIconsRegular.copy,
               size: 12,
               color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 import 'package:provider/provider.dart';
 
 import '../models/db_types.dart';
@@ -112,7 +113,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.table_rows_outlined),
+                        PhosphorIcon(
+                          PhosphorIconsDuotone.table,
+                          color: AppTokens.accent(ctx),
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
@@ -121,7 +125,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close),
+                          icon: const Icon(PhosphorIconsRegular.x, size: 20),
                           onPressed: () => Navigator.of(ctx).pop(),
                         ),
                       ],
@@ -130,7 +134,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     TextField(
                       decoration: InputDecoration(
                         hintText: s.searchTableHint,
-                        prefixIcon: const Icon(Icons.search),
+                        prefixIcon: const Icon(
+                          PhosphorIconsRegular.magnifyingGlass,
+                          size: 18,
+                        ),
                         isDense: true,
                       ),
                       onChanged: (v) => setModalState(() => query = v),
@@ -149,8 +156,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                                   dense: true,
                                   leading: Icon(
                                     isSelected
-                                        ? Icons.check_circle
-                                        : Icons.table_chart_outlined,
+                                        ? PhosphorIconsFill.checkCircle
+                                        : PhosphorIconsRegular.table,
                                     color: isSelected
                                         ? Theme.of(ctx).colorScheme.primary
                                         : null,
@@ -209,7 +216,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.sort),
+                      PhosphorIcon(
+                        PhosphorIconsDuotone.arrowsDownUp,
+                        color: AppTokens.accent(ctx),
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -259,8 +269,8 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                           dense: true,
                           leading: Icon(
                             isSelected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
+                                ? PhosphorIconsFill.radioButton
+                                : PhosphorIconsRegular.circle,
                             color: isSelected
                                 ? Theme.of(ctx).colorScheme.primary
                                 : null,
@@ -306,7 +316,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.view_column_outlined),
+                    PhosphorIcon(
+                      PhosphorIconsDuotone.columns,
+                      color: AppTokens.accent(ctx),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -832,7 +845,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
               if (isCompact)
                 PopupMenuButton<String>(
                   tooltip: s.sqlOptionsTooltip,
-                  icon: const Icon(Icons.more_horiz, size: 20),
+                  icon: const Icon(PhosphorIconsRegular.dotsThree, size: 22),
                   onSelected: (action) {
                     switch (action) {
                       case 'format':
@@ -868,7 +881,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                       value: 'format',
                       child: Row(
                         children: [
-                          const Icon(Icons.auto_fix_high, size: 18),
+                          const Icon(PhosphorIconsRegular.magicWand, size: 18),
                           const SizedBox(width: 10),
                           Text(s.formatSqlTooltip),
                         ],
@@ -878,7 +891,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                       value: 'history',
                       child: Row(
                         children: [
-                          const Icon(Icons.history, size: 18),
+                          const Icon(
+                            PhosphorIconsRegular.clockCounterClockwise,
+                            size: 18,
+                          ),
                           const SizedBox(width: 10),
                           Text(s.sqlHistoryTooltip),
                         ],
@@ -890,7 +906,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                         value: 'csv',
                         child: Row(
                           children: [
-                            const Icon(Icons.ios_share, size: 18),
+                            const Icon(PhosphorIconsRegular.export, size: 18),
                             const SizedBox(width: 10),
                             Text(s.exportCsvLabel),
                           ],
@@ -900,7 +916,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                         value: 'json',
                         child: Row(
                           children: [
-                            const Icon(Icons.data_object, size: 18),
+                            const Icon(
+                              PhosphorIconsRegular.bracketsCurly,
+                              size: 18,
+                            ),
                             const SizedBox(width: 10),
                             Text(s.exportJsonLabel),
                           ],
@@ -912,7 +931,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
               else ...[
                 IconButton(
                   tooltip: s.formatSqlTooltip,
-                  icon: const Icon(Icons.auto_fix_high, size: 20),
+                  icon: const Icon(PhosphorIconsRegular.magicWand, size: 20),
                   onPressed: () {
                     final formatted = SqlFormatter.format(_sqlCtrl.text);
                     _sqlCtrl.text = formatted;
@@ -923,7 +942,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                 ),
                 IconButton(
                   tooltip: s.sqlHistoryTooltip,
-                  icon: const Icon(Icons.history, size: 20),
+                  icon: const Icon(
+                    PhosphorIconsRegular.clockCounterClockwise,
+                    size: 20,
+                  ),
                   onPressed: () => SqlHistorySheet.show(
                     context,
                     onSelectSql: (sql) {
@@ -937,7 +959,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                 if (_sqlResult != null && _sqlResult!.rows.isNotEmpty)
                   PopupMenuButton<String>(
                     tooltip: s.exportTooltip,
-                    icon: const Icon(Icons.ios_share, size: 20),
+                    icon: const Icon(PhosphorIconsRegular.export, size: 20),
                     onSelected: (fmt) => _exportResult(
                       state,
                       _sqlResult!,
@@ -978,7 +1000,7 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Icon(Icons.play_arrow),
+                : const Icon(PhosphorIconsRegular.play, size: 18),
             label: Text(s.runSqlBtn),
           ),
           if (_sqlError != null) ...[
@@ -1004,7 +1026,10 @@ class _ExplorerScreenState extends State<ExplorerScreen> {
                     TextButton.icon(
                       onPressed:
                           state.isLoading ? null : () => _reconnect(state),
-                      icon: const Icon(Icons.sync, size: 16),
+                      icon: const Icon(
+                        PhosphorIconsRegular.arrowsClockwise,
+                        size: 16,
+                      ),
                       label: Text(s.reconnectTooltip),
                     ),
                 ],

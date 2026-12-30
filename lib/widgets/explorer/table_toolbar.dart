@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:phosphoricons_flutter/phosphoricons_flutter.dart';
 
 import '../../l10n/app_strings.dart';
 import '../../models/db_types.dart';
@@ -72,8 +73,8 @@ class TableToolbar extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.table_rows_outlined,
+                  PhosphorIcon(
+                    PhosphorIconsDuotone.table,
                     size: 20,
                     color: AppTokens.accent(ctx),
                   ),
@@ -113,7 +114,7 @@ class TableToolbar extends StatelessWidget {
               const SizedBox(height: 10),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.refresh),
+                leading: const Icon(PhosphorIconsRegular.arrowClockwise),
                 title: Text(strings.reloadTableTooltip),
                 enabled: onRefresh != null,
                 onTap: () {
@@ -124,7 +125,7 @@ class TableToolbar extends StatelessWidget {
               ),
               ListTile(
                 leading: Icon(
-                  Icons.view_column_outlined,
+                  PhosphorIconsRegular.columns,
                   color: colsFiltered ? AppTokens.accent(ctx) : null,
                 ),
                 title: Text(
@@ -139,7 +140,7 @@ class TableToolbar extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.schema_outlined),
+                leading: const Icon(PhosphorIconsRegular.graph),
                 title: Text(strings.schemaTooltip),
                 enabled: onOpenSchema != null,
                 onTap: () {
@@ -149,7 +150,7 @@ class TableToolbar extends StatelessWidget {
               ),
               const Divider(),
               ListTile(
-                leading: const Icon(Icons.ios_share),
+                leading: const Icon(PhosphorIconsRegular.export),
                 title: Text(strings.exportCsvLabel),
                 enabled: canExport,
                 onTap: () {
@@ -158,7 +159,7 @@ class TableToolbar extends StatelessWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.data_object),
+                leading: const Icon(PhosphorIconsRegular.bracketsCurly),
                 title: Text(strings.exportJsonLabel),
                 enabled: canExport,
                 onTap: () {
@@ -209,10 +210,10 @@ class TableToolbar extends StatelessWidget {
         style: const TextStyle(fontSize: 13),
         decoration: InputDecoration(
           hintText: strings.filterRecordsHint,
-          prefixIcon: const Icon(Icons.search, size: 18),
+          prefixIcon: const Icon(PhosphorIconsRegular.magnifyingGlass, size: 17),
           suffixIcon: searchQuery.isNotEmpty
               ? IconButton(
-                  icon: const Icon(Icons.clear, size: 16),
+                  icon: const Icon(PhosphorIconsRegular.x, size: 15),
                   onPressed: onClearSearch,
                 )
               : null,
@@ -224,7 +225,7 @@ class TableToolbar extends StatelessWidget {
     );
 
     final filterBtn = _ToolbarActionChip(
-      icon: Icons.filter_list,
+      icon: PhosphorIconsRegular.funnelSimple,
       label: isCompact
           ? (activeFilterCount > 0 ? '$activeFilterCount' : '')
           : strings.filtersBtn(activeFilterCount),
@@ -245,13 +246,13 @@ class TableToolbar extends StatelessWidget {
         ),
         textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
       ),
-      icon: const Icon(Icons.add, size: 16),
+      icon: const Icon(PhosphorIconsRegular.plus, size: 16),
       label: Text(strings.insertRowBtn),
     );
 
     final secondaryActions = <Widget>[
       _ToolbarActionChip(
-        icon: Icons.view_column_outlined,
+        icon: PhosphorIconsRegular.columns,
         label: colsFiltered
             ? '${strings.columnsShort} ($visibleColCount)'
             : strings.columnsShort,
@@ -260,7 +261,7 @@ class TableToolbar extends StatelessWidget {
       ),
       const SizedBox(width: 6),
       _ToolbarActionChip(
-        icon: Icons.schema_outlined,
+        icon: PhosphorIconsRegular.graph,
         label: strings.erShort,
         onTap: onOpenSchema,
       ),
@@ -273,14 +274,14 @@ class TableToolbar extends StatelessWidget {
           PopupMenuItem(value: 'json', child: Text(strings.exportJsonLabel)),
         ],
         child: _ToolbarActionChip(
-          icon: Icons.ios_share,
+          icon: PhosphorIconsRegular.export,
           label: strings.exportShort,
           enabled: !isLoading && hasRows && onExport != null,
         ),
       ),
       const SizedBox(width: 6),
       _ToolbarActionChip(
-        icon: Icons.refresh,
+        icon: PhosphorIconsRegular.arrowClockwise,
         label: strings.refreshShort,
         onTap: onRefresh == null
             ? null
@@ -326,8 +327,8 @@ class TableToolbar extends StatelessWidget {
                             width: 38,
                             height: 38,
                             child: Icon(
-                              Icons.add,
-                              size: 20,
+                              PhosphorIconsRegular.plus,
+                              size: 19,
                               color: Colors.white,
                             ),
                           ),
@@ -361,8 +362,8 @@ class TableToolbar extends StatelessWidget {
                             ),
                           ),
                           child: Icon(
-                            Icons.more_vert,
-                            size: 19,
+                            PhosphorIconsRegular.dotsThreeVertical,
+                            size: 20,
                             color: colsFiltered
                                 ? AppTokens.accent(context)
                                 : null,
@@ -472,9 +473,9 @@ class _TableSelectorPill extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.table_rows_outlined,
-                size: 16,
+              PhosphorIcon(
+                PhosphorIconsDuotone.table,
+                size: 17,
                 color: AppTokens.accent(context),
               ),
               const SizedBox(width: 7),
@@ -500,7 +501,7 @@ class _TableSelectorPill extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 2),
-              const Icon(Icons.keyboard_arrow_down, size: 18),
+              const Icon(PhosphorIconsRegular.caretDown, size: 15),
             ],
           ),
         ),
