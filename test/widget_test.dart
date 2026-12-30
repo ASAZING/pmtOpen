@@ -855,4 +855,56 @@ void main() {
     expect(find.text('Exportar CSV'), findsOneWidget);
     expect(find.text('Exportar JSON'), findsOneWidget);
   });
+
+  testWidgets('Theme switcher selects Light mode and persists in SharedPreferences',
+      (tester) async {
+    final state = AppState(teleportBridge: _FakeTeleportBridge());
+    await state.setLocale(AppLocale.es);
+    expect(state.themeMode, ThemeMode.system);
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const PmtOpenApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open theme menu in ConnectScreen AppBar and select Light.
+    await tester.tap(find.byIcon(Icons.brightness_auto_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Claro'));
+    await tester.pumpAndSettle();
+
+    expect(state.themeMode, ThemeMode.light);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.light);
+    expect(find.byIcon(Icons.light_mode_outlined), findsOneWidget);
+
+    // Reload AppState to verify persistence.
+    final reloaded = AppState(teleportBridge: _FakeTeleportBridge());
+    await reloaded.init();
+    expect(reloaded.themeMode, ThemeMode.light);
+
+    // Also verify landscape ExplorerScreen theme PopupMenu opens with full items.
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await state.connectDemo();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.light_mode_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Claro'), findsOneWidget);
+    expect(find.text('Oscuro'), findsOneWidget);
+    expect(find.text('Sistema'), findsOneWidget);
+
+    await tester.tap(find.text('Oscuro'));
+    await tester.pumpAndSettle();
+    expect(state.themeMode, ThemeMode.dark);
+  });
 }
